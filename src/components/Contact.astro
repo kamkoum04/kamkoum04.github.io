@@ -68,12 +68,17 @@ const fields = [
     <form
       class="form rise"
       data-anim-delay="120"
+      data-state="idle"
       action={site.formIsLive ? site.formEndpoint : undefined}
       method={site.formIsLive ? 'POST' : undefined}
       data-ajax={site.formIsLive ? site.formAjaxEndpoint : undefined}
-      data-sending={t.contact.sending}
-      data-sent={t.contact.sent}
+      data-mailto={site.email}
+      data-subject={t.contact.subject}
+      data-slow={t.contact.slow}
+      data-sent-body={t.contact.sentBody}
       data-failed={t.contact.failed}
+      data-timeout={t.contact.timeout}
+      data-by-email={t.contact.byEmail}
     >
       {
         site.formIsLive && (
@@ -88,51 +93,77 @@ const fields = [
         )
       }
 
-      {fields.map((field) => (
+      <div class="form__fields">
+        {fields.map((field) => (
+          <p class="field">
+            <label class="field__label" for={field.id}>{field.label}</label>
+            <input
+              class="field__control"
+              id={field.id}
+              name={field.name}
+              type={field.type}
+              autocomplete={field.autocomplete}
+              required
+            />
+          </p>
+        ))}
+
         <p class="field">
-          <label class="field__label" for={field.id}>{field.label}</label>
-          <input
-            class="field__control"
-            id={field.id}
-            name={field.name}
-            type={field.type}
-            autocomplete={field.autocomplete}
-            required
-          />
+          <label class="field__label" for="message">{t.contact.message}</label>
+          <textarea class="field__control" id="message" name="message" rows="3" required></textarea>
         </p>
-      ))}
 
-      <p class="field">
-        <label class="field__label" for="message">{t.contact.message}</label>
-        <textarea class="field__control" id="message" name="message" rows="3" required></textarea>
-      </p>
+        <div class="form__actions">
+          <button
+            class="cta form__send"
+            type="submit"
+            disabled={!site.formIsLive}
+            aria-describedby={site.formIsLive ? undefined : 'form-status'}
+          >
+            {/* both labels share one grid cell, so the pill keeps its width when the label swaps */}
+            <span class="form__label form__label--idle">
+              {t.contact.send}
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="form__arrow">
+                <path d="M4 12h15m0 0-6-6m6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="form__label form__label--busy">
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="form__spinner">
+                <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.25" />
+                <circle class="form__spinner-arc" cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" pathLength="100" stroke-dasharray="28 72" />
+              </svg>
+              {t.contact.sending}
+            </span>
+          </button>
 
-      <button
-        class="cta form__send"
-        type="submit"
-        disabled={!site.formIsLive}
-        aria-describedby={site.formIsLive ? undefined : 'form-status'}
-      >
-        {t.contact.send}
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="form__arrow">
-          <path d="M4 12h15m0 0-6-6m6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
+          {
+            site.formIsLive && (
+              <p class="form__note" data-note role="status" aria-live="polite">{t.contact.via}</p>
+            )
+          }
+        </div>
+
+        {
+          !site.formIsLive && (
+            <p class="form__status" id="form-status" role="note">
+              <strong>{t.contact.noticeTitle}</strong> <Fragment set:html={noticeHtml} />
+            </p>
+          )
+        }
+      </div>
 
       {
         site.formIsLive && (
-          <Fragment>
-            <p class="form__result" data-result role="status" aria-live="polite"></p>
-            <p class="form__via">{t.contact.via}</p>
-          </Fragment>
-        )
-      }
-
-      {
-        !site.formIsLive && (
-          <p class="form__status" id="form-status" role="note">
-            <strong>{t.contact.noticeTitle}</strong> <Fragment set:html={noticeHtml} />
-          </p>
+          <div class="form__done" data-done tabindex="-1" aria-labelledby="form-done-title">
+            <svg viewBox="0 0 64 64" aria-hidden="true" class="form__done-mark">
+              <circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="1" opacity="0.35" />
+              <circle class="form__done-ring" cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="1.5" pathLength="100" />
+              <path class="form__done-check" d="M23.5 32.5l6 6 11-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" pathLength="100" />
+            </svg>
+            <h3 class="form__done-title" id="form-done-title">{t.contact.sentTitle}</h3>
+            <p class="form__done-body" data-done-body>{t.contact.sentBody.replace('{email}', site.email)}</p>
+            <button class="form__again" type="button" data-again>{t.contact.again}</button>
+          </div>
         )
       }
     </form>
@@ -230,8 +261,8 @@ const fields = [
   /* the panel is opaque, not frosted: it sits over the photograph, and a
      translucent surface would take its contrast from whatever scrolled behind */
   .form {
+    position: relative;
     display: grid;
-    gap: 0.95rem;
     padding: clamp(1.35rem, 2.4vw, 1.85rem);
     border: 1px solid rgb(var(--glacier-ch) / 0.16);
     border-radius: var(--radius-lg);
@@ -285,11 +316,80 @@ const fields = [
     min-block-size: 5rem;
   }
 
+  /* Fields and the "sent" panel share one grid cell, so the card keeps its
+     height when it changes state. That matters here more than anywhere: the
+     section photo is cover-fitted, and any change in height re-crops the pool. */
+  .form__fields,
+  .form__done {
+    grid-area: 1 / 1;
+  }
+
+  .form__fields {
+    display: grid;
+    gap: 0.95rem;
+    transition:
+      opacity var(--dur-base) var(--ease-out-quart),
+      filter var(--dur-base) var(--ease-out-quart);
+  }
+
+  .form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.1rem;
+    margin-block-start: 0.2rem;
+  }
+
   .form__send {
-    justify-self: start;
+    display: inline-grid;
     min-height: 2.9rem;
     padding-inline: 1.5rem;
     font-size: 0.95rem;
+  }
+
+  .form__label {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+  }
+
+  .form__label--busy,
+  .form[data-state='sending'] .form__label--idle {
+    visibility: hidden;
+  }
+
+  .form[data-state='sending'] .form__label--busy {
+    visibility: visible;
+  }
+
+  /* while sending: no lift, no arrow travel, and the pill says it is working */
+  .form[data-state='sending'] .form__send {
+    cursor: progress;
+    transform: none;
+    border-color: rgb(var(--ring-ch) / 0.72);
+  }
+
+  .form__spinner {
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+    color: var(--ring);
+  }
+
+  .form__spinner-arc {
+    transform-origin: 50% 50%;
+    animation: form-spin 0.9s linear infinite;
+  }
+
+  @keyframes form-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  .form[data-state='sending'] .field__control {
+    opacity: 0.7;
   }
 
   /* dimmed and non-interactive, and the notice below says why. The fields stay
@@ -335,29 +435,154 @@ const fields = [
     white-space: nowrap;
   }
 
-  .form__result {
-    color: var(--ink);
-    font-size: 0.9rem;
-    line-height: 1.55;
-  }
-
-  .form__result:empty {
-    display: none;
-  }
-
-  .form__result[data-state='busy'] {
+  /* beside the button, not under it: one quiet line that becomes the status */
+  .form__note {
+    flex: 1 1 13rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
     color: var(--ink-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
   }
 
-  .form__result[data-state='sent'] {
+  .form__note[data-tone='alert'] {
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+
+  /* the icon, the link and the bold address are built by the script, so they
+     carry no scope attribute: these rules reach them with :global() */
+  .form__note :global(.form__note-icon) {
+    flex: none;
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+    margin-block-start: 0.1rem;
+    color: var(--ring);
+  }
+
+  .form__note :global(a) {
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-underline-offset: 0.22em;
+    text-decoration-color: rgb(var(--ring-ch) / 0.6);
+    white-space: nowrap;
+  }
+
+  .form__note :global(a:hover) {
+    color: var(--ring);
+  }
+
+  .form__done {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.7rem;
+    padding: var(--space-lg);
+    text-align: center;
+    visibility: hidden;
+  }
+
+  .form__done:focus {
+    outline: none;
+  }
+
+  .form__done-mark {
+    inline-size: 4rem;
+    block-size: 4rem;
+    margin-block-end: 0.35rem;
+    color: var(--ring);
+  }
+
+  .form__done-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .form__done-body {
+    max-width: 30ch;
     color: var(--frost);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .form__done-body :global(strong) {
+    color: var(--ink);
     font-weight: 600;
   }
 
-  .form__via {
+  .form__again {
+    margin-block-start: 0.4rem;
+    min-block-size: 2.75rem;
+    padding: 0 0.25rem;
+    border: 0;
+    background: none;
     color: var(--ink-muted);
-    font-size: 0.8125rem;
-    line-height: 1.55;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration-line: underline;
+    text-underline-offset: 0.3em;
+    text-decoration-color: rgb(var(--ring-ch) / 0.45);
+    cursor: pointer;
+  }
+
+  .form__again:hover {
+    color: var(--ink);
+  }
+
+  .form__again:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* The one moment in this section: the fields blur away and the ring closes
+     around a check. Every element holds its finished look in its own rule;
+     the animations only say where it starts. */
+  .form[data-state='sent'] .form__fields {
+    opacity: 0;
+    filter: blur(6px);
+    visibility: hidden;
+    transition:
+      opacity var(--dur-base) var(--ease-out-quart),
+      filter var(--dur-base) var(--ease-out-quart),
+      visibility 0s linear var(--dur-base);
+  }
+
+  .form[data-state='sent'] .form__done {
+    visibility: visible;
+    animation: form-done-in 520ms var(--ease-out-quint) 120ms both;
+  }
+
+  .form[data-state='sent'] .form__done-ring {
+    animation: form-draw 700ms var(--ease-out-quint) 200ms both;
+  }
+
+  .form[data-state='sent'] .form__done-check {
+    animation: form-draw 420ms var(--ease-out-quint) 560ms both;
+  }
+
+  @keyframes form-done-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @keyframes form-draw {
+    from {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+    }
+    to {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 0;
+    }
   }
 
   /* Narrow frames make the image box portrait, and `cover` answers that by
@@ -375,54 +600,124 @@ const fields = [
 
   @media (prefers-reduced-motion: reduce) {
     .contact__mail,
-    .field__control {
+    .field__control,
+    .form__fields {
       transition: none;
+    }
+
+    .form__spinner-arc,
+    .form[data-state='sent'] .form__done,
+    .form[data-state='sent'] .form__done-ring,
+    .form[data-state='sent'] .form__done-check {
+      animation: none;
+    }
+
+    .form[data-state='sent'] .form__fields {
+      filter: none;
     }
   }
 </style>
 
 <script>
-  // Sends the form without leaving the page and says the result under the
-  // button. Without JavaScript this never runs, and the plain POST in the
-  // form's action still reaches FormSubmit.
+  // Sends the form without leaving the page. Without JavaScript this never runs,
+  // and the plain POST in the form's action still reaches FormSubmit.
+  //
+  // The body is sent url-encoded on purpose. A JSON body makes the browser ask
+  // FormSubmit for permission first (a CORS preflight), and that question alone
+  // took about 10 seconds to answer. Url-encoded data with an Accept header is
+  // a "simple" request and skips it.
+  const SLOW_AFTER_MS = 4000;
+  const GIVE_UP_AFTER_MS = 45000;
+
   const form = document.querySelector<HTMLFormElement>('form[data-ajax]');
+  const note = form?.querySelector<HTMLElement>('[data-note]');
+  const done = form?.querySelector<HTMLElement>('[data-done]');
+  const doneBody = form?.querySelector<HTMLElement>('[data-done-body]');
+  const again = form?.querySelector<HTMLButtonElement>('[data-again]');
 
-  if (form && 'fetch' in window) {
-    const result = form.querySelector<HTMLElement>('[data-result]');
-    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (form && note && done && doneBody && again && 'fetch' in window) {
+    const d = form.dataset;
+    const via = note.textContent ?? '';
+    const controls = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.field__control')];
+    const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? '';
 
-    const say = (text: string, state: 'busy' | 'sent' | 'failed') => {
-      if (!result) return;
-      result.textContent = text;
-      result.dataset.state = state;
+    const setState = (state: 'idle' | 'sending' | 'sent' | 'failed') => {
+      form.dataset.state = state;
+      form.setAttribute('aria-busy', String(state === 'sending'));
+      controls.forEach((control) => (control.readOnly = state === 'sending'));
+    };
+
+    const say = (text: string) => {
+      note.removeAttribute('data-tone');
+      note.replaceChildren(text);
+    };
+
+    // An alert names the problem and the way out: the same message, by email,
+    // already written. Built from text nodes, never from HTML.
+    const warn = (text: string) => {
+      const body = [value('message'), value('name')].filter(Boolean).join('\n\n');
+      const link = document.createElement('a');
+      link.href = `mailto:${d.mailto}?subject=${encodeURIComponent(d.subject ?? '')}&body=${encodeURIComponent(body)}`;
+      link.textContent = d.byEmail ?? '';
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox', '0 0 20 20');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.setAttribute('class', 'form__note-icon');
+      icon.innerHTML = '<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 5.8v5M10 13.6v.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+      const words = document.createElement('span');
+      words.append(`${text} `, link);
+      note.dataset.tone = 'alert';
+      note.replaceChildren(icon, words);
     };
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!button || button.disabled) return;
-      button.disabled = true;
-      say(form.dataset.sending ?? '', 'busy');
+      if (form.dataset.state === 'sending') return;
+
+      setState('sending');
+      say(via);
+      const slow = window.setTimeout(() => say(d.slow ?? ''), SLOW_AFTER_MS);
+      const controller = new AbortController();
+      const giveUp = window.setTimeout(() => controller.abort(), GIVE_UP_AFTER_MS);
 
       try {
-        const response = await fetch(form.dataset.ajax as string, {
+        const fields = new URLSearchParams();
+        new FormData(form).forEach((v, k) => fields.append(k, String(v)));
+        const response = await fetch(d.ajax as string, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+          headers: { Accept: 'application/json' },
+          body: fields,
+          signal: controller.signal,
         });
         const data = await response.json().catch(() => ({}));
-        // FormSubmit answers success as the string "true", and also answers 200
+        // FormSubmit answers success as the string "true", and can answer 200
         // with success "false" (for example before the form is activated)
         if (!response.ok || String(data.success) !== 'true') {
           throw new Error(data.message || `HTTP ${response.status}`);
         }
+
+        const [before, after = ''] = (d.sentBody ?? '').split('{email}');
+        const email = document.createElement('strong');
+        email.textContent = value('email');
+        doneBody.replaceChildren(before, email, after);
         form.reset();
-        say(form.dataset.sent ?? '', 'sent');
+        say(via);
+        setState('sent');
+        done.focus({ preventScroll: true });
       } catch (error) {
         console.warn('Contact form:', error);
-        say(form.dataset.failed ?? '', 'failed');
+        setState('failed');
+        warn((controller.signal.aborted ? d.timeout : d.failed) ?? '');
       } finally {
-        button.disabled = false;
+        window.clearTimeout(slow);
+        window.clearTimeout(giveUp);
       }
+    });
+
+    again.addEventListener('click', () => {
+      setState('idle');
+      say(via);
+      controls[0]?.focus();
     });
   }
 </script>
