@@ -20,6 +20,7 @@
  */
 import icons from '../stack-icons.json';
 import { useTranslations } from '../i18n/utils';
+import { site } from '../site';
 import awsMark from '../assets/brands/aws.svg?raw';
 import gcpMark from '../assets/brands/google-cloud.svg?raw';
 
@@ -87,9 +88,9 @@ const rows: Cell[][] = [
               cell.kind === 'gap' ? (
                 <span class="tile tile--gap" aria-hidden="true" />
               ) : cell.kind === 'own' ? (
-                <span class="tile tile--own" role="listitem" data-name="lambdasoft">
-                  <img class="tile__glyph" src={`${import.meta.env.BASE_URL}brand/mark.webp`} alt="" width="1600" height="1536" decoding="async" />
-                  <span class="tile__sr">lambdasoft</span>
+                <span class="tile tile--own" role="listitem" data-name={site.name}>
+                  <img class="tile__glyph" src={`${import.meta.env.BASE_URL}brand/mark.webp`} alt="" width="1300" height="1600" decoding="async" />
+                  <span class="tile__sr">{site.name}</span>
                 </span>
               ) : cell.kind === 'brand' ? (
                 <span class="tile" role="listitem" data-name={cell.label}>
@@ -256,7 +257,7 @@ const rows: Cell[][] = [
     inline-size: 64%;
   }
 
-  /* lambdasoft sits among the tools, lit but deliberately not the loudest thing
+  /* The site's own mark sits among the tools, lit but deliberately not the loudest thing
      on the grid: being beside AWS is not a claim of peer status */
   .tile--own {
     /* opaque for the same reason as the rest: this tile sits dead centre, over
@@ -265,8 +266,13 @@ const rows: Cell[][] = [
     border-color: rgb(var(--ring-ch) / 0.45);
   }
 
+  /* The mark is 13:16, taller than wide, and sized by width: 34% wide is
+     about 42% tall. That is deliberately under the 48% box the icons get. The
+     K is a solid, thick-stroked shape on the one lit tile, so at the icons'
+     own height (it was 42% wide, 52% tall) it read as the biggest thing in
+     the grid. At 34% it sits a step below its neighbours instead. */
   .tile__glyph {
-    inline-size: 52%;
+    inline-size: 34%;
     block-size: auto;
   }
 
@@ -326,8 +332,9 @@ const rows: Cell[][] = [
       inline-size: 76%;
     }
 
+    /* same step below the icons as on desktop: 34 / 48 of their 56% */
     .tile__glyph {
-      inline-size: 60%;
+      inline-size: 40%;
     }
   }
 

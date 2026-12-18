@@ -29,7 +29,7 @@ const t = useTranslations(Astro.currentLocale);
 /* The notice names files and identifiers. Folding it into one translated string
    flattened the <code> spans, so they are reapplied here from a fixed token
    list rather than being embedded as markup a translator has to preserve. */
-const CODE_TOKENS = ['FORM_ENDPOINT', 'src/site.ts', 'PLACEHOLDER_EMAIL', 'emailIsPlaceholder'];
+const CODE_TOKENS = ['FORM_ENDPOINT', 'src/site.ts'];
 const noticeHtml = t.contact.noticeBody
   .replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] as string)
   .replace(new RegExp(`(${CODE_TOKENS.join('|')})`, 'g'), '<code>$1</code>');

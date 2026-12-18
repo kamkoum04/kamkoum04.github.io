@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Recreates the measurement harnesses inside dist/, which `astro build` wipes.
-# Run after every build. Served under the deploy base, e.g. /lambdasoft/.wf/
+# Run after every build. Served under the deploy base, e.g. /.wf/
 set -e
 D="$(dirname "$0")/../../dist/.wf"
 mkdir -p "$D"
@@ -13,7 +13,7 @@ cat > "$D/resp.html" <<HTML
 <style>html,body{margin:0;background:#111}iframe{border:0;display:block}</style><iframe id=f></iframe>
 <script>
 const q=new URLSearchParams(location.search),f=document.getElementById('f');
-f.style.width=q.get('w')+'px';f.style.height=(q.get('h')||800)+'px';f.src=q.get('u')||'/lambdasoft/';
+f.style.width=q.get('w')+'px';f.style.height=(q.get('h')||800)+'px';f.src=q.get('u')||'/';
 f.onload=()=>{const d=f.contentDocument,w=f.contentWindow;
  $common
  setTimeout(()=>{const de=d.documentElement;
@@ -39,7 +39,7 @@ cat > "$D/hero.html" <<HTML
 <style>html,body{margin:0}iframe{border:0;display:block}</style><iframe id=f></iframe>
 <script>
 const q=new URLSearchParams(location.search),f=document.getElementById('f');
-f.style.width=q.get('w')+'px';f.style.height=q.get('h')+'px';f.src=q.get('u')||'/lambdasoft/';
+f.style.width=q.get('w')+'px';f.style.height=q.get('h')+'px';f.src=q.get('u')||'/';
 f.onload=()=>{const d=f.contentDocument,w=f.contentWindow;
  $common
  setTimeout(()=>{const h=d.querySelector('.hero').getBoundingClientRect().height;
@@ -55,7 +55,7 @@ cat > "$D/shot.html" <<HTML
 <style>html,body{margin:0;background:#02081c}iframe{border:0;display:block}</style><iframe id=f></iframe>
 <script>
 const q=new URLSearchParams(location.search),f=document.getElementById('f');
-f.style.width=q.get('w')+'px';f.style.height=q.get('h')+'px';f.src=q.get('u')||'/lambdasoft/';
+f.style.width=q.get('w')+'px';f.style.height=q.get('h')+'px';f.src=q.get('u')||'/';
 f.onload=()=>{const d=f.contentDocument,w=f.contentWindow;
  $common
  let n=0;const t=()=>{w.scrollTo(0,+(q.get('y')||0));if(++n<40)setTimeout(t,40)};t();

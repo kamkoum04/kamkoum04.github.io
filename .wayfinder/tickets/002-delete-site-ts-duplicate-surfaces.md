@@ -45,7 +45,7 @@ placeholder. Assert that the emitted JSON-LD is unchanged.
 **Two more dead exports the ticket did not scope, same defect class:**
 
 - `site.title` — dead **and stale**: it still read
-  `'lambdasoft: full-stack software engineering'`, the colon-and-category title
+  `'Hamza Kamkoum: full-stack software engineering'`, the colon-and-category title
   replaced days ago. Pages pass `t.meta.title`. It never shipped, but anyone
   reading `site.ts` would have believed it.
 - `site.description` — dead for the same reason.

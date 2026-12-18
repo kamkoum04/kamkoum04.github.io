@@ -1,5 +1,5 @@
 /* ==========================================================================
-   lambdasoft: tokens and base
+   Hamza Kamkoum: tokens and base
    Dark register. Colours are sampled from src/assets/night-water.jpg so the
    interface and the photograph read as one surface.
    ========================================================================== */
@@ -95,6 +95,7 @@
   --z-media: 1;
   --z-content: 2;
   --z-bar: 10;
+  --z-window: 15; /* the Projects window when it fills the screen: over the bar, under the intro */
   --z-intro: 20; /* the brand intro curtain sits above everything, bar included */
 }
 
@@ -178,6 +179,34 @@ a {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* ==========================================================================
+   the wordmark: the mark standing in for the K of the name
+
+   One rule for the header, the footer and the brand intro, because the intro
+   lands on the header by scaling one onto the other: if their proportions
+   differ by a hair, the name visibly jumps at the handoff. src/wordmark.ts
+   splits the name; this sizes and spaces the mark inside it.
+
+   - 0.95em tall: 1.32 times Manrope's cap height (0.72em). A step taller
+     than the capitals, so it reads as the mark and not as a bold letter.
+   - Standing on the baseline with the letters, so the word still reads
+     "Kamkoum". -0.01em is the overshoot every round letter has; the K's feet
+     are round.
+   - 0.07em on the left is the letter K's own side bearing, so the word space
+     before it is the font's. On the right it takes 0.03em more than the
+     letter would: its strokes are about twice as heavy as the type's.
+     --name-track is the letter-spacing of the surrounding text, which the
+     letter would have carried and an image does not.
+   ========================================================================== */
+
+.name-k {
+  display: inline-block;
+  inline-size: auto;
+  block-size: 0.95em;
+  margin-inline: 0.07em calc(0.03em + var(--name-track, 0em));
+  vertical-align: -0.01em;
 }
 
 /* ==========================================================================

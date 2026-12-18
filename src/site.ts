@@ -1,18 +1,13 @@
 /**
  * Single source of truth for contact details.
  *
- * Two facts are unset, and each is expressed the same way: one constant that is
- * empty until it is real, with everything else derived from it. Setting the
- * constant flips every consequence at once. Do not hand-maintain a second field
- * that says the same thing — an earlier version had `emailIsPlaceholder: true`
- * sitting next to a derived `formIsLive`, so replacing the address without also
- * flipping the flag would have published a real inbox that search engines were
- * still told to ignore.
+ * Each fact is one constant, with everything else derived from it. Do not
+ * hand-maintain a second field that says the same thing.
  */
 
-/** Set to the real address. While empty, the placeholder ships and is marked as one. */
-const CONTACT_EMAIL = '';
-const PLACEHOLDER_EMAIL = 'hello@lambdasoft.com';
+/** The real address. If emptied, the placeholder ships and is marked as one. */
+const CONTACT_EMAIL = 'kamkoumh4@gmail.com';
+const PLACEHOLDER_EMAIL = 'hello@example.com';
 
 /**
  * The contact form has no destination yet. Front end is built and wired to this
@@ -24,9 +19,12 @@ const PLACEHOLDER_EMAIL = 'hello@lambdasoft.com';
 const FORM_ENDPOINT = '';
 
 export const site = {
-  name: 'lambdasoft',
+  name: 'Hamza Kamkoum',
+  role: 'Software engineer',
   email: CONTACT_EMAIL || PLACEHOLDER_EMAIL,
   emailIsPlaceholder: CONTACT_EMAIL.length === 0,
+  github: 'https://github.com/kamkoum04',
+  linkedin: 'https://www.linkedin.com/in/hamza-kamkoum-31643b25b/',
   formEndpoint: FORM_ENDPOINT,
   formIsLive: FORM_ENDPOINT.length > 0,
 } as const;

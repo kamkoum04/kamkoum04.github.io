@@ -34,9 +34,11 @@
 import { Image } from 'astro:assets';
 import chevron from '../assets/footer-chevron.jpg';
 import { site } from '../site';
+import { splitName } from '../wordmark';
 import { useTranslations, langOf, pathFor, languages, locales } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
+const name = splitName(site.name);
 const lang = langOf(Astro.currentLocale);
 const here = Astro.url.pathname;
 const year = new Date().getFullYear();
@@ -47,9 +49,11 @@ const year = new Date().getFullYear();
 
   <div class="shell foot__inner">
     <div class="foot__brand">
-      <a class="foot__mark tap--wide tap" href="#main">
-        <img class="foot__glyph" src={`${import.meta.env.BASE_URL}brand/mark.webp`} alt="" width="1600" height="1536" decoding="async" loading="lazy" />
-        <span>{site.name}</span>
+      {/* One line: whitespace between the pieces would add a second space.
+          The label states the name outright rather than trusting every screen
+          reader to join "Hamza ", the image's "K" and "amkoum" into one word. */}
+      <a class="foot__mark tap--wide tap" href="#main" aria-label={`${site.name}, ${t.nav.backToTop}`}>
+        <span>{name.before}</span><img class="foot__glyph name-k" src={`${import.meta.env.BASE_URL}brand/mark.webp`} alt="K" width="1300" height="1600" decoding="async" loading="lazy" /><span>{name.after}</span>
       </a>
     </div>
 
@@ -69,6 +73,11 @@ const year = new Date().getFullYear();
     <div class="foot__group foot__group--reach">
       <h2 class="foot__label">{t.footer.reach}</h2>
       <a class="foot__mail tap" href={`mailto:${site.email}`}>{site.email}</a>
+
+      <ul class="foot__social">
+        <li><a class="tap" href={site.github} rel="me noopener">GitHub</a></li>
+        <li><a class="tap" href={site.linkedin} rel="me noopener">LinkedIn</a></li>
+      </ul>
 
       <nav class="foot__lang" aria-label={t.nav.language}>
         {locales.map((code) => (
@@ -198,20 +207,23 @@ const year = new Date().getFullYear();
   /* Big, but the brand sign-off rather than a second sales pitch. It scales
      with the viewport as live text, so it costs nothing on a phone where a
      fixed-size wordmark would become several thumb-scrolls of nothing. */
+  /* Inline, not flex, for the same reason as the header: the mark is the K
+     of the name and has to share the letters' baseline. Its size and spacing
+     are .name-k in global.css. */
   .foot__mark {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.35em;
+    display: inline-block;
+    white-space: nowrap;
     color: var(--ink);
     /* The oversized wordmark is a studio/agency idiom, not a product-site one:
        measured product footers top out at 13-24px type, while Basement runs 76px
-       and DEPT 92px. lambdasoft is a studio, so this belongs — at studio scale.
+       and DEPT 92px. This is a personal site, so the name belongs here.
        The tracking matters as much as the size: optical tightening of roughly
        -0.02em to -0.045em at display sizes is the most reliable marker
        separating a 2026 footer from a 2020 one. */
     font-size: clamp(2rem, 1rem + 4.4vw, 5rem);
     font-weight: 700;
     letter-spacing: -0.038em;
+    --name-track: -0.038em;
     line-height: 1;
     text-decoration: none;
     transition: color var(--dur-base) var(--ease-out-quart);
@@ -219,12 +231,6 @@ const year = new Date().getFullYear();
 
   .foot__mark:hover {
     color: var(--frost);
-  }
-
-  .foot__glyph {
-    inline-size: auto;
-    block-size: 0.95em;
-    align-self: center;
   }
 
   .foot__group {
@@ -280,6 +286,25 @@ const year = new Date().getFullYear();
 
   .foot__mail:hover {
     color: var(--ring);
+  }
+
+  .foot__social {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    gap: var(--space-md);
+    font-size: var(--text-sm);
+  }
+
+  .foot__social a {
+    color: var(--ink-muted);
+    text-underline-offset: 0.25em;
+    text-decoration-color: rgb(var(--ring-ch) / 0.45);
+  }
+
+  .foot__social a:hover {
+    color: var(--ink);
   }
 
   .foot__lang {

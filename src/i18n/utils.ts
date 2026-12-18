@@ -31,7 +31,7 @@ export function langOf(locale: string | undefined): Lang {
  * the canonical URLs and the sitemap both use it.
  *
  * The deploy base is included. On GitHub Pages the site is served under
- * /lambdasoft/, and Astro does not rewrite href strings built in a component —
+ * a sub-path, and Astro does not rewrite href strings built in a component —
  * without this the language switcher would point at the domain root and 404.
  */
 const BASE = import.meta.env.BASE_URL.replace(/\/+$/, '');

@@ -12,15 +12,15 @@ Secondary: SMB owners and operators who need a specific thing built (an app, a p
 
 Context of use: desktop or phone, mid-evaluation, skimming. Rarely a first-touch discovery — usually arriving from a referral, a search, or a founder's shortlist. They will spend under a minute before deciding whether to keep reading.
 
-Job to be done: decide whether lambdasoft is credible enough to start a conversation with, and understand what lambdasoft actually builds without decoding marketing language.
+Job to be done: decide whether Hamza Kamkoum is credible enough to start a conversation with, and understand what Hamza Kamkoum actually builds without decoding marketing language.
 
 ## Product Purpose
 
-A single landing page that establishes lambdasoft as a competent full-stack software partner covering web, mobile, desktop, cloud, and AI, and converts a skeptical evaluator into an inbound conversation.
+A single landing page that establishes Hamza Kamkoum as a competent full-stack software partner covering web, mobile, desktop, cloud, and AI, and converts a skeptical evaluator into an inbound conversation.
 
-lambdasoft is a new company with no client portfolio yet. The page must therefore build credibility from what genuinely exists — in-house builds, side projects, demonstrable stack depth, and a clear account of how the team works — rather than from borrowed authority (fake logos, invented case studies, inflated metrics).
+Hamza Kamkoum is a new company with no client portfolio yet. The page must therefore build credibility from what genuinely exists — in-house builds, side projects, demonstrable stack depth, and a clear account of how the team works — rather than from borrowed authority (fake logos, invented case studies, inflated metrics).
 
-Success: a visitor who has never heard of lambdasoft can, within one minute, say what the company builds, believe it can build it, and know how to start a conversation.
+Success: a visitor who has never heard of Hamza Kamkoum can, within one minute, say what the company builds, believe it can build it, and know how to start a conversation.
 
 ## Brand Personality
 

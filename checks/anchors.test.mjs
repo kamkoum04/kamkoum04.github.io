@@ -38,7 +38,7 @@ test('the placeholder inbox is not published as machine-readable fact', () => {
   // published as structured data is how it ends up quoted back at you.
   for (const page of PAGES) {
     const html = readFileSync(page, 'utf8');
-    if (!html.includes('hello@lambdasoft.com')) continue;
+    if (!html.includes('hello@example.com')) continue;
     assert.ok(
       !html.includes('"contactPoint"'),
       `${page} publishes a contactPoint while the address is still the placeholder`,

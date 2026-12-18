@@ -12,8 +12,8 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 const PORT = 4455;
 // Must track astro.config.mjs. This check was written before the site gained a
 // deploy base and silently 404'd from then on — it requested /.wf/ and / while
-// everything moved under /lambdasoft/.
-const BASE = (process.env.BASE_PATH ?? '/lambdasoft').replace(/\/+$/, '');
+// everything moved under the deploy base.
+const BASE = (process.env.BASE_PATH ?? '/').replace(/\/+$/, '');
 const CH = 'google-chrome';
 const FLAGS = '--headless=new --disable-gpu --hide-scrollbars --force-prefers-reduced-motion --virtual-time-budget=45000';
 

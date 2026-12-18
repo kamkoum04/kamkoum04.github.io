@@ -1,8 +1,13 @@
 ---
 /**
- * The brand intro. A curtain in --void, the mark, the wordmark staggering in,
- * then the whole lockup shrinks and travels to the top bar and BECOMES the bar
- * logo — the brand never blinks between intro and page.
+ * The brand intro. A curtain in --void, the mark, then the rest of the name
+ * growing out of it in both directions, then the whole name shrinks and
+ * travels to the top bar and BECOMES the bar logo — the brand never blinks
+ * between intro and page.
+ *
+ * The mark is the K of the name (src/wordmark.ts), so it appears first, in
+ * its place in the middle of the word, and the letters arrive nearest-first:
+ * the name is built outward from the K.
  *
  * Rules this obeys, decided by grilling:
  * - Plays once per browsing session (sessionStorage). Reloads, back-navigation
@@ -22,28 +27,33 @@
  * mark lands.
  */
 import { site } from '../site';
+import { splitName } from '../wordmark';
 
-const letters = [...site.name];
+const name = splitName(site.name);
+
+/* Each letter's delay counts the letters between it and the K, so the two
+   halves arrive in step. The space is not counted: it shows nothing. A plain
+   space inside an inline-block letter collapses to nothing, hence U+00A0. */
+const letters = (text: string, fromK: 'left' | 'right') => {
+  const chars = [...text];
+  const order = fromK === 'left' ? [...chars].reverse() : chars;
+  let step = 0;
+  const delays = order.map((c) => {
+    const d = 0.45 + step * 0.05;
+    if (c !== ' ') step += 1;
+    return d;
+  });
+  if (fromK === 'left') delays.reverse();
+  return chars.map((c, i) => ({ c: c === ' ' ? '\u00a0' : c, d: delays[i] }));
+};
+const left = letters(name.before, 'left');
+const right = letters(name.after, 'right');
 ---
 
 <div class="intro" id="intro" aria-hidden="true">
   <div class="intro__curtain"></div>
-  <span class="intro__lockup">
-    <img
-      class="intro__glyph"
-      src={`${import.meta.env.BASE_URL}brand/mark.webp`}
-      alt=""
-      width="1600"
-      height="1536"
-      decoding="sync"
-      fetchpriority="high"
-    />
-    <span class="intro__word">
-      {letters.map((c, i) => (
-        <span class="intro__letter" style={`--d: ${0.45 + i * 0.05}s`}>{c}</span>
-      ))}
-    </span>
-  </span>
+  {/* one line, no whitespace between the pieces: the header has none */}
+  <span class="intro__lockup"><span class="intro__word">{left.map((l) => <span class="intro__letter" style={`--d: ${l.d.toFixed(2)}s`}>{l.c}</span>)}</span><img class="intro__glyph name-k" src={`${import.meta.env.BASE_URL}brand/mark.webp`} alt="" width="1300" height="1600" decoding="sync" fetchpriority="high" /><span class="intro__word">{right.map((l) => <span class="intro__letter" style={`--d: ${l.d.toFixed(2)}s`}>{l.c}</span>)}</span></span>
 </div>
 
 <style is:global>
@@ -87,17 +97,19 @@ const letters = [...site.name];
     background: var(--void);
   }
 
-  /* Proportions mirror the bar lockup (glyph 1.6em, gap 0.48em, weight 700),
-     so the FLIP scale maps one onto the other without distortion. The final
-     150ms opacity swap at identical geometry absorbs sub-pixel mismatch. */
+  /* Proportions match the bar logo in Nav.astro: the same weight and
+     tracking, and the mark sized and spaced by the one shared rule, .name-k
+     in global.css. Everything is in em, so the FLIP scale maps this onto the
+     bar without distortion. Inline, not flex, as in the bar: the mark sits in
+     the run of letters, on their baseline. */
   .intro__lockup {
     position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.48em;
+    display: inline-block;
+    white-space: nowrap;
     font-size: clamp(2.25rem, 1.5rem + 4vw, 4rem);
     font-weight: 700;
     letter-spacing: -0.015em;
+    --name-track: -0.015em;
     color: var(--ink);
     will-change: transform;
     transition:
@@ -110,8 +122,6 @@ const letters = [...site.name];
      animation clock starts at first style, so a background-tab load or a slow
      font meant arriving mid-show and catching only the travel. */
   .intro__glyph {
-    block-size: 1.6em;
-    inline-size: auto;
     opacity: 0;
   }
 
@@ -120,7 +130,7 @@ const letters = [...site.name];
   }
 
   .intro__word {
-    display: inline-flex;
+    display: inline-block;
     transition: opacity 0.35s var(--ease-out-quart);
   }
 
@@ -185,7 +195,7 @@ const letters = [...site.name];
       finished = true;
       root.remove();
       html.removeAttribute('data-intro');
-      window.dispatchEvent(new Event('lambda:intro-done'));
+      window.dispatchEvent(new Event('intro:done'));
     };
 
     const lockup = root.querySelector<HTMLElement>('.intro__lockup')!;
@@ -204,6 +214,7 @@ const letters = [...site.name];
         return;
       }
 
+      // on a phone the bar shows the mark alone: the letters fade on the way
       const word = target.querySelector('.mark__word');
       const wordVisible = !!word && word.getBoundingClientRect().width > 8;
       if (!wordVisible) root.classList.add('intro--hideword');
@@ -237,7 +248,7 @@ const letters = [...site.name];
     const play = () => {
       // the session is spent when the show is actually SEEN, not merely loaded
       try {
-        sessionStorage.setItem('lambdasoft:intro', '1');
+        sessionStorage.setItem('hk:intro', '1');
       } catch {
         /* storage denied: the intro simply plays again next time */
       }

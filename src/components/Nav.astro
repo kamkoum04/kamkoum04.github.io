@@ -1,17 +1,20 @@
 ---
 import { site } from '../site';
+import { splitName } from '../wordmark';
 import { useTranslations, langOf, pathFor, languages, locales } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
+const name = splitName(site.name);
 const lang = langOf(Astro.currentLocale);
 const here = Astro.url.pathname;
 ---
 
 <header class="bar" data-bar>
   <div class="bar__inner shell">
+    {/* One line, no whitespace between the pieces: a line break here would
+        put a second space between the mark and the rest of the name. */}
     <a class="mark tap--wide tap" href="#main" aria-label={`${site.name}, ${t.nav.backToTop}`}>
-      <img class="mark__glyph" src={`${import.meta.env.BASE_URL}brand/mark.webp`} alt="" width="1600" height="1536" decoding="sync" fetchpriority="high" />
-      <span class="mark__word">{site.name}</span>
+      <span class="mark__word">{name.before}</span><img class="mark__glyph name-k" src={`${import.meta.env.BASE_URL}brand/mark.webp`} alt="K" width="1300" height="1600" decoding="sync" fetchpriority="high" /><span class="mark__word">{name.after}</span>
     </a>
 
     <nav class="bar__nav" aria-label={t.nav.sections}>
@@ -156,29 +159,31 @@ const here = Astro.url.pathname;
        Galaxy Fold cover screen) this collapsed to zero width and the logo
        simply vanished from the bar. */
     flex: none;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.6rem;
+    /* Inline, not flex: the name and the mark have to sit in one run of text
+       so they share a baseline and the space after "Hamza" survives. In a flex
+       box each piece is its own item and that space is thrown away. */
+    display: inline-block;
+    white-space: nowrap;
     color: var(--ink);
     font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.015em;
+    --name-track: -0.015em;
+    /* The intro sets the name as one inline-block per letter so the letters
+       can arrive one by one, and inline-block letters cannot be kerned. Kerned
+       here, the bar's "Hamza" ran 0.6px narrower than the intro's, and the
+       name jumped by that much at the handoff. Unkerned, the two measure the
+       same to 0.01px. At this size the kerning was not visible anyway. */
+    font-kerning: none;
     text-decoration: none;
   }
 
-  /* the real mark, not a lambda glyph typed in the body font. width/height are
-     the intrinsic pixels so the box is reserved before it decodes and the bar
-     never shifts. */
-  /* 1.6em against a 1.25rem wordmark = ~32px in a 72px bar. 1.25em (22px) was
-     too small for the mark's shading to resolve; 2.1em (42px) overpowered the
-     wordmark beside it. This sits between them and matches the text's weight.
-     decoding="sync" on the element: the logo is above the fold, and an async
-     decode lets it arrive a frame late, which reads as the brand popping in. */
-  .mark__glyph {
-    inline-size: auto;
-    block-size: 1.6em;
-    align-self: center;
-  }
+  /* The mark is the K of the name: its size and spacing are .name-k in
+     global.css, shared with the intro, which lands exactly on this.
+     width/height are the intrinsic pixels so the box is reserved before it
+     decodes and the bar never shifts. decoding="sync" on the element: the
+     logo is above the fold, and an async decode lets it arrive a frame late,
+     which reads as the brand popping in. */
 
   .mark__word {
     transition: color var(--dur-fast) var(--ease-out-quart);
@@ -282,7 +287,14 @@ const here = Astro.url.pathname;
     }
   }
 
+  /* Alone, the mark is drawn larger and centred in the bar, and it takes no
+     side margins: there is no letter beside it to space it from. */
   @media (max-width: 40rem) {
+    .mark {
+      display: inline-flex;
+      align-items: center;
+    }
+
     .mark__word {
       position: absolute;
       inline-size: 1px;
@@ -294,6 +306,7 @@ const here = Astro.url.pathname;
 
     .mark__glyph {
       block-size: 1.9em;
+      margin: 0;
     }
   }
 

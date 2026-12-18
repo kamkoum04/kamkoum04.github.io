@@ -1,0 +1,1782 @@
+---
+/**
+ * Projects, shown as folders in a desktop file window.
+ *
+ * A folder holds one kind of work. Opening it deals the works out like a hand
+ * of cards; choosing a card makes it the open work, with its words beside it
+ * and the rest of the hand waiting along the bottom.
+ *
+ * Three files share the job, and the split is deliberate:
+ *
+ *   src/work.ts     what is in the window. The only file to edit to add a work.
+ *   src/finder.ts   which state follows which action, and where each card
+ *                   sits. Pure functions, asserted in checks/projects.test.mjs.
+ *   this file       the markup, the look, and a script that measures the page
+ *                   and writes those answers into `transform`.
+ *
+ * Without JavaScript the same markup is a plain list: each folder's name, then
+ * its works. Nothing is hidden behind the script; it only rearranges.
+ *
+ * A folder with fewer works than PLACES (work.ts) shows "Coming soon" cards
+ * for the rest. That is how the window exists before the work does.
+ */
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { useTranslations, langOf } from '../i18n/utils';
+import { shownFolders } from '../work';
+
+const t = useTranslations(Astro.currentLocale);
+const lang = langOf(Astro.currentLocale);
+
+/* A work names its picture as a path (work.ts says why). Every picture under
+   src/assets/work/ is collected here so the path can be resolved, and a path
+   that matches nothing stops the build instead of shipping a blank card. */
+const pictures = import.meta.glob<{ default: ImageMetadata }>(
+  '../assets/work/**/*.{png,jpg,jpeg,webp,avif}',
+  { eager: true },
+);
+
+function picture(path: string) {
+  const found = pictures[`../assets/work/${path}`];
+  if (!found) {
+    throw new Error(
+      `src/work.ts names the picture "${path}", but src/assets/work/${path} does not exist.`,
+    );
+  }
+  const image = found.default;
+  // never ask for a width the source cannot give: upscaling only adds blur
+  const widths = [...[480, 960, 1440].filter((w) => w < image.width), image.width];
+  return { image, widths };
+}
+
+const shelves = shownFolders().map(({ folder, cards }) => ({
+  id: folder.id,
+  shape: folder.shape,
+  name: folder.name[lang],
+  cards: cards.map((work, i) => {
+    const numbered = `${t.projects.work} ${i + 1}`;
+
+    if (work === null) {
+      return {
+        empty: true,
+        picture: null,
+        /* The card's visible words are part of its name, so someone using
+           speech input can say what they see. The number is what tells five
+           identical "Coming soon" cards apart. */
+        label: `${numbered}, ${t.projects.soon}`,
+        crumb: numbered,
+        title: t.projects.sample.title as string,
+        text: t.projects.sample.text as string | undefined,
+        tools: Array<string>(3).fill(t.projects.sample.tool),
+        link: undefined as string | undefined,
+      };
+    }
+
+    const title = work.title?.[lang] ?? numbered;
+    return {
+      empty: false,
+      picture: picture(work.image),
+      label: title,
+      crumb: title,
+      title,
+      text: work.text?.[lang],
+      tools: work.tools ?? [],
+      link: work.link,
+    };
+  }),
+}));
+---
+
+<section id="projects" class="projects">
+  <div class="shell">
+    <header class="projects__head rise">
+      <h2>{t.projects.heading}</h2>
+    </header>
+
+    {
+      shelves.length > 0 && (
+        <>
+          {/* one gradient definition, shared by every folder drawing */}
+          <svg class="folder-defs" width="0" height="0" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="folder-back" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3fa9e8" />
+                <stop offset="1" stop-color="#1b7fc4" />
+              </linearGradient>
+              <linearGradient id="folder-front" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#8fdcff" />
+                <stop offset="1" stop-color="#4bb4f2" />
+              </linearGradient>
+            </defs>
+          </svg>
+
+          <div class="finder rise" data-anim-delay="80" data-finder data-state="closed" data-of={t.projects.of}>
+            <div class="finder__bar">
+              {/* The three lights become real controls when the script runs.
+                  Until then they are drawn but silent: disabled, and hidden
+                  from assistive technology, because a control that needs a
+                  script must not be offered without one. */}
+              <div class="finder__lights" data-lights aria-hidden="true">
+                <button type="button" class="light light--close tap" data-act="close" data-light="close" aria-label={t.projects.close} disabled>
+                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 3.6l4.8 4.8m0-4.8L3.6 8.4" /></svg>
+                </button>
+                <button type="button" class="light light--back tap" data-act="back" data-light="back" aria-label={t.projects.back} disabled>
+                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6" /></svg>
+                </button>
+                <button type="button" class="light light--full tap" data-act="full" data-light="full" aria-label={t.projects.full} aria-pressed="false" disabled>
+                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.4 6.3V3.4h2.9M8.6 5.7v2.9H5.7" /></svg>
+                </button>
+              </div>
+
+              {/* Where you are, and the way back, in words. The lights do the
+                  same jobs, but only someone who knows a Mac knows that. */}
+              <p class="finder__path">
+                <span class="crumb crumb--here" data-crumb="title">{t.projects.heading}</span>
+                <button type="button" class="crumb" data-act="close" data-crumb="root" hidden>{t.projects.heading}</button>
+                <span class="crumb__sep" data-sep aria-hidden="true" hidden>›</span>
+                <button type="button" class="crumb" data-act="back" data-crumb="folder" hidden></button>
+                <span class="crumb crumb--here" data-crumb="folder-here" hidden></span>
+                <span class="crumb__sep" data-sep aria-hidden="true" hidden>›</span>
+                <span class="crumb crumb--here" data-crumb="work" hidden></span>
+              </p>
+            </div>
+
+            <div class="finder__stage" data-stage>
+              <div class="finder__room">
+                <ul class="finder__folders" role="list" aria-label={t.projects.folders}>
+                  {shelves.map((shelf) => (
+                    <li class="fold" data-folder={shelf.id} data-shape={shelf.shape}>
+                      <button
+                        type="button"
+                        class="fold__btn"
+                        data-act="open"
+                        data-fold-btn
+                        data-name={shelf.name}
+                        aria-expanded="false"
+                        aria-controls={`works-${shelf.id}`}
+                        aria-disabled="true"
+                      >
+                        {/* Back, two pages, front: three layers, so the pages
+                            can sit INSIDE the folder and the front can swing
+                            open over them. */}
+                        <span class="fold__icon" data-fold-icon aria-hidden="true">
+                          <svg class="fold__back" viewBox="0 0 96 76">
+                            <path
+                              d="M6 12a6 6 0 0 1 6-6h21.6a6 6 0 0 1 4.4 1.9l4.3 4.7a4.5 4.5 0 0 0 3.3 1.4H84a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6Z"
+                              fill="url(#folder-back)"
+                            />
+                          </svg>
+                          <i class="fold__page" />
+                          <i class="fold__page" />
+                          <svg class="fold__front" viewBox="0 0 96 76">
+                            <rect x="6" y="22" width="84" height="50" rx="6" fill="url(#folder-front)" />
+                            <path d="M12 23h72" stroke="#fff" stroke-opacity="0.45" stroke-linecap="round" />
+                          </svg>
+                        </span>
+                        <span class="fold__name" data-fold-name>{shelf.name}</span>
+                      </button>
+
+                      <ol class="fold__works" id={`works-${shelf.id}`} role="list">
+                        {shelf.cards.map((card) => (
+                          <li class="card" data-card data-empty={card.empty ? '' : undefined} data-crumb-text={card.crumb}>
+                            <button
+                              type="button"
+                              class="card__btn"
+                              data-act="pick"
+                              data-card-btn
+                              aria-pressed="false"
+                              aria-label={card.label}
+                              aria-disabled="true"
+                            >
+                              <span class="card__face">
+                                {card.picture ? (
+                                  <Image
+                                    class="card__img"
+                                    src={card.picture.image}
+                                    widths={card.picture.widths}
+                                    sizes="(min-width: 60rem) 34rem, 92vw"
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                  />
+                                ) : (
+                                  <span class="card__soon">{t.projects.soon}</span>
+                                )}
+                              </span>
+                            </button>
+
+                            <div class="card__info">
+                              <h3 class="card__title">{card.title}</h3>
+                              {card.text && <p class="card__text">{card.text}</p>}
+                              {card.tools.length > 0 && (
+                                <ul class="card__tools" role="list" aria-label={t.projects.tools}>
+                                  {card.tools.map((tool) => (
+                                    <li>{tool}</li>
+                                  ))}
+                                </ul>
+                              )}
+                              {card.link && (
+                                <a class="action action--sm card__link" href={card.link} rel="noopener">
+                                  <span class="action__label">{t.projects.visit}</span>
+                                  <svg class="action__arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <path
+                                      d="M3 8h10m0 0-4-4m4 4-4 4"
+                                      stroke="currentColor"
+                                      stroke-width="1.6"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                    />
+                                  </svg>
+                                </a>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </li>
+                  ))}
+                </ul>
+
+                <div class="finder__strip" aria-hidden="true" />
+
+                <button type="button" class="pager pager--prev" data-act="prev" data-pager aria-label={t.projects.previous} hidden>
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+                <button type="button" class="pager pager--next" data-act="next" data-pager aria-label={t.projects.next} hidden>
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+
+                {/* Not drawn. Its height is the folder row and its width is how
+                    far the waiting cards show above it: the script reads both
+                    here, so the two numbers live in the stylesheet only. */}
+                <i class="finder__ruler" data-ruler aria-hidden="true" />
+                <p class="finder__status" data-status role="status" />
+              </div>
+            </div>
+          </div>
+        </>
+      )
+    }
+  </div>
+</section>
+
+<style is:global>
+  /* The page under a window that fills the screen does not scroll. */
+  html[data-finder-full] {
+    overflow: hidden;
+  }
+</style>
+
+<style>
+  .projects {
+    padding-block: clamp(4.5rem, 9vw, 8rem);
+  }
+
+  .projects__head {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-md);
+    text-align: center;
+    margin-block-end: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .projects__head h2 {
+    font-size: clamp(2rem, 1.3rem + 2.2vw, 3rem);
+  }
+
+  .folder-defs {
+    position: absolute;
+  }
+
+  /* ========================================================================
+     the window
+
+     One surface, one hairline, no drop shadow: nothing else on this page is
+     raised, so the window is not either.
+     ======================================================================== */
+
+  .finder {
+    /* The folder row along the bottom of an open window, and how much of the
+       waiting cards shows above it. */
+    --strip: 3.5rem;
+    --peek: 2.25rem;
+    --stage-h: 27.5rem;
+    /* How long a card travels. Opening a folder is a rare, deliberate act and
+       the cards go a long way, so this is slower than a control would be. The
+       script shortens it for moves made from the keyboard. */
+    --move: 460ms;
+
+    max-inline-size: 58rem;
+    margin-inline: auto;
+    border: 1px solid rgb(var(--glacier-ch) / 0.16);
+    border-radius: var(--radius-md);
+    background: rgb(var(--panel-ch) / 0.9);
+    overflow: hidden;
+  }
+
+  @media (min-width: 52rem) {
+    .finder {
+      --stage-h: 30rem;
+    }
+  }
+
+  .finder[data-quick] {
+    --move: 170ms;
+  }
+
+  /* Several of these elements are given a display value below, which would
+     otherwise beat the browser's own rule for [hidden]. */
+  .finder [hidden] {
+    display: none !important;
+  }
+
+  .finder__bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-md);
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.95rem;
+    border-block-end: 1px solid rgb(var(--glacier-ch) / 0.12);
+    background: rgb(var(--frost-ch) / 0.035);
+  }
+
+  /* Centred like a window title once there is room for a spacer the width of
+     the lights on the other side. */
+  @media (min-width: 40rem) {
+    .finder__bar {
+      grid-template-columns: 1fr auto 1fr;
+    }
+  }
+
+  /* 12px lights, 12px apart. A real Mac sets them 8px apart, but then the 24px
+     circles WCAG 2.5.8 draws around each small target overlap. At 12px they
+     just touch, which is the most a 12px control can do to pass. */
+  .finder__lights {
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  .light {
+    display: grid;
+    place-items: center;
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #ff5f57;
+    color: rgb(0 0 0 / 0.6);
+    cursor: pointer;
+    transition: scale var(--dur-fast) var(--ease-out-quart);
+  }
+
+  .light--back {
+    background: #febc2e;
+  }
+
+  .light--full {
+    background: #28c840;
+  }
+
+  /* A light that has nothing to do keeps its colour: the three colours are the
+     window's signature. It simply stops answering. */
+  .light:disabled {
+    cursor: default;
+  }
+
+  .light:active:not(:disabled) {
+    scale: 0.88;
+  }
+
+  .light svg {
+    inline-size: 0.6rem;
+    block-size: 0.6rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transition: opacity 120ms linear;
+  }
+
+  /* the glyphs appear when the pointer is over the group, as on a Mac */
+  @media (hover: hover) and (pointer: fine) {
+    .finder__lights:hover .light:not(:disabled) svg {
+      opacity: 1;
+    }
+  }
+
+  .light:focus-visible svg {
+    opacity: 1;
+  }
+
+  .finder__path {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-inline-size: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .crumb {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  button.crumb {
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--frost-ch) / 0.35);
+    text-underline-offset: 0.25em;
+    transition:
+      color var(--dur-fast) var(--ease-out-quart),
+      text-decoration-color var(--dur-fast) var(--ease-out-quart);
+  }
+
+  button.crumb:hover {
+    color: var(--ink);
+    text-decoration-color: var(--ring);
+  }
+
+  /* Where you are is never the part that gets cut short: the way back gives
+     up its letters first. */
+  .crumb--here {
+    flex: none;
+    color: var(--ink);
+  }
+
+  /* On a phone the three names do not fit beside the lights. With a work
+     open, the first one leaves: the folder's name still leads back one step,
+     and from there "Projects" is in view again. */
+  @media (max-width: 39.99rem) {
+    .finder[data-state='work'] .crumb[data-crumb='root'],
+    .finder[data-state='work'] .crumb[data-crumb='root'] + .crumb__sep {
+      display: none;
+    }
+  }
+
+  .crumb__sep {
+    flex: none;
+    color: rgb(var(--frost-ch) / 0.45);
+  }
+
+  /* ========================================================================
+     without the script: a plain list
+
+     Every rule from here to the next banner describes the page as it is
+     before, or without, the script. The enhanced window overrides it.
+     ======================================================================== */
+
+  .finder__stage {
+    padding: var(--space-xl) var(--space-md);
+  }
+
+  .finder__folders {
+    display: grid;
+    gap: var(--space-2xl);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fold {
+    display: grid;
+    gap: var(--space-md);
+  }
+
+  .fold__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+  }
+
+  .fold__icon {
+    position: relative;
+    display: block;
+    flex: none;
+    inline-size: 3rem;
+    aspect-ratio: 96 / 76;
+  }
+
+  .fold__back,
+  .fold__front {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+
+  /* The two pages that show above the front of a folder. They are drawings:
+     the real cards take over, from the same spot, when the folder opens. */
+  .fold__page {
+    --tilt: -5deg;
+    position: absolute;
+    inset-inline-start: 21%;
+    inset-block-start: 13%;
+    inline-size: 48%;
+    aspect-ratio: 16 / 10;
+    border: 1px solid rgb(var(--frost-ch) / 0.3);
+    border-radius: 2px;
+    background: var(--deep);
+    transform: rotate(var(--tilt));
+  }
+
+  .fold__page + .fold__page {
+    --tilt: 4deg;
+    inset-inline-start: 31%;
+    inset-block-start: 10%;
+  }
+
+  .fold[data-shape='tall'] .fold__page {
+    inset-inline-start: 31%;
+    inset-block-start: 9%;
+    inline-size: 24%;
+    aspect-ratio: 9 / 16;
+  }
+
+  .fold[data-shape='tall'] .fold__page + .fold__page {
+    inset-inline-start: 46%;
+    inset-block-start: 7%;
+  }
+
+  .fold__works {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: var(--space-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card__btn {
+    display: block;
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+
+  .fold__btn[aria-disabled='true'],
+  .card__btn[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  /* --k is the card's current scale, set by the script. Dividing by it keeps
+     the hairline one pixel wide whether the card is the open work or a small
+     card in the fan; without the script it is 1 and changes nothing. */
+  .card__face {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: calc(1px / var(--k, 1)) solid rgb(var(--frost-ch) / 0.24);
+    border-radius: var(--radius-md);
+    /* opaque: fanned cards overlap, and a translucent card shows its
+       neighbour's edge straight through it */
+    background: var(--deep);
+  }
+
+  .fold[data-shape='tall'] .card__face {
+    aspect-ratio: 9 / 19.5;
+  }
+
+  .card[data-empty] .card__face {
+    border-style: dashed;
+    border-width: calc(2px / var(--k, 1));
+    border-color: rgb(var(--frost-ch) / 0.3);
+  }
+
+  .card__img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .card__soon {
+    padding: 8%;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .card__info {
+    margin-block-start: 0.6rem;
+  }
+
+  /* An empty place has nothing of its own to say yet. In the plain list its
+     sample words would repeat thirty times, so they are left out there. */
+  .card[data-empty] .card__info {
+    display: none;
+  }
+
+  .card__title {
+    color: var(--ink);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+
+  .card[data-empty] .card__title {
+    color: var(--ink-muted);
+  }
+
+  .card__text {
+    margin-block-start: 0.45rem;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+
+  .card__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.85rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card__tools li {
+    padding: 0.2rem 0.65rem;
+    border: 1px solid rgb(var(--frost-ch) / 0.18);
+    border-radius: var(--radius-pill);
+    background: rgb(var(--frost-ch) / 0.07);
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .card__link {
+    margin-block-start: 0.6rem;
+  }
+
+  .finder__strip,
+  .finder__ruler,
+  .pager {
+    display: none;
+  }
+
+  .finder__status {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* ========================================================================
+     with the script: the stage
+
+     The stage has a fixed height, so opening a folder never moves the page
+     under the reader. It is a size container: the open card is sized in
+     container units, which is what lets the same rules serve the window in
+     the page and the window filling the screen.
+     ======================================================================== */
+
+  .finder[data-enhanced] .finder__stage {
+    position: relative;
+    container: stage / size;
+    block-size: var(--stage-h);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .finder[data-enhanced] .finder__room {
+    block-size: 100%;
+  }
+
+  /* The slot: the box the open work fills. Every card of a folder is laid out
+     in this box and never anywhere else; a card in the fan, in the waiting
+     hand or inside its folder is this same box moved, turned and scaled DOWN
+     by `transform`. Scaling down is the direction that stays sharp, so the
+     open work is always drawn at its true size.
+
+     The four numbers are set twice: on each folder, by ITS shape, for its
+     cards; and on the room, by the OPEN folder's shape, for the arrows. A
+     folder's cards must not change shape because another folder was opened —
+     they may still be flying home. */
+  .finder[data-enhanced] .finder__room,
+  .finder[data-enhanced] .fold {
+    --slot-w: min(100cqi - 2rem, (100cqb - var(--strip) - var(--peek) - 9.5rem) * 1.6);
+    --slot-h: calc(var(--slot-w) * 0.625);
+    --slot-x: calc((100cqi - var(--slot-w)) / 2);
+    --slot-y: 1rem;
+  }
+
+  .finder[data-enhanced][data-shape='tall'] .finder__room,
+  .finder[data-enhanced] .fold[data-shape='tall'] {
+    --slot-h: calc(100cqb - var(--strip) - var(--peek) - 2rem);
+    --slot-w: calc(var(--slot-h) * 0.4615);
+    --slot-x: 1.25rem;
+    --slot-y: 1rem;
+  }
+
+  /* 44rem is where the words fit beside a wide card instead of under it:
+     below that the column left for them is narrower than a line of text. */
+  @container stage (min-width: 44rem) {
+    .finder[data-enhanced] .finder__room,
+    .finder[data-enhanced] .fold {
+      --slot-w: min(54cqi, (100cqb - var(--strip) - var(--peek) - 3rem) * 1.6);
+      --slot-h: calc(var(--slot-w) * 0.625);
+      --slot-x: 4.25rem;
+      --slot-y: calc((100cqb - var(--strip) - var(--peek) - var(--slot-h)) / 2);
+    }
+
+    .finder[data-enhanced][data-shape='tall'] .finder__room,
+    .finder[data-enhanced] .fold[data-shape='tall'] {
+      --slot-h: calc(100cqb - var(--strip) - var(--peek) - 3rem);
+      --slot-w: calc(var(--slot-h) * 0.4615);
+      --slot-x: calc(24cqi - var(--slot-w) / 2);
+      --slot-y: 1.5rem;
+    }
+  }
+
+  /* ---- the folders ------------------------------------------------------ */
+
+  /* None of the list elements is positioned. That is load-bearing: the cards
+     are absolutely positioned against the STAGE, and one positioned ancestor
+     in between would quietly become their reference instead. */
+  .finder[data-enhanced] .finder__folders {
+    block-size: 100%;
+    grid-template-columns: repeat(2, minmax(0, 8.5rem));
+    place-content: center;
+    gap: 3.4rem 0.75rem;
+    padding: 1.25rem 1rem 3rem;
+  }
+
+  @container stage (min-width: 30rem) {
+    .finder[data-enhanced] .finder__folders {
+      grid-template-columns: repeat(3, minmax(0, 8.5rem));
+    }
+  }
+
+  @container stage (min-width: 52rem) {
+    .finder[data-enhanced] .finder__folders {
+      grid-template-columns: repeat(6, minmax(0, 8.5rem));
+    }
+  }
+
+  .finder[data-enhanced] .fold {
+    display: grid;
+    justify-items: center;
+    gap: 0;
+  }
+
+  .finder[data-enhanced] .fold__btn {
+    position: relative;
+    z-index: 30;
+    display: block;
+    justify-self: center;
+    inline-size: 4.75rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition:
+      scale var(--dur-fast) var(--ease-out-quart),
+      background-color var(--dur-base) var(--ease-out-quart);
+  }
+
+  .finder[data-enhanced] .fold__btn:active {
+    scale: 0.97;
+  }
+
+  /* The script moves the icon between the window and the folder row by
+     measuring both places and animating the difference, so the icon is the
+     thing that carries the transition. */
+  .finder[data-enhanced] .fold__icon {
+    inline-size: 100%;
+    transform-origin: 0 0;
+    transition: transform 380ms var(--ease-out-quint);
+  }
+
+  .finder[data-enhanced] .fold__name {
+    position: absolute;
+    inset-block-start: calc(100% + 0.45rem);
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    inline-size: max-content;
+    max-inline-size: 8.5rem;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: center;
+    /* A name is laid out in its final place at once, while its icon is still
+       travelling back from the folder row. So it waits, and fades in as the
+       icon arrives under it. */
+    transition: opacity 180ms linear 240ms;
+  }
+
+  .fold__front {
+    transform-origin: 50% 95%;
+    transition: transform 220ms var(--ease-out-quart);
+  }
+
+  .fold__page {
+    transition:
+      translate 220ms var(--ease-out-quart),
+      opacity 120ms linear 260ms;
+  }
+
+  /* A folder under the pointer opens a little and its pages rise: it says
+     "there is something in here" before anyone clicks. */
+  @media (hover: hover) and (pointer: fine) {
+    .finder[data-enhanced] .fold__btn:hover .fold__front {
+      transform: perspective(14rem) rotateX(-26deg);
+    }
+
+    .finder[data-enhanced] .fold__btn:hover .fold__page {
+      translate: 0 -16%;
+    }
+  }
+
+  .finder[data-enhanced] .fold__btn:focus-visible .fold__front {
+    transform: perspective(14rem) rotateX(-26deg);
+  }
+
+  .finder[data-enhanced] .fold__btn:focus-visible .fold__page {
+    translate: 0 -16%;
+  }
+
+  /* the open folder stays open, and its pages are out: they are the cards */
+  .finder[data-enhanced] .fold[data-open] .fold__front {
+    transform: perspective(14rem) rotateX(-32deg);
+  }
+
+  .finder[data-enhanced] .fold[data-open] .fold__page {
+    opacity: 0;
+    transition: opacity 80ms linear;
+  }
+
+  /* ---- an open window: the folders become a row along the bottom -------- */
+
+  .finder[data-enhanced]:not([data-state='closed']) .finder__folders {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0 0.75rem calc((var(--strip) - 2.75rem) / 2);
+  }
+
+  @container stage (min-width: 44rem) {
+    .finder[data-enhanced]:not([data-state='closed']) .finder__folders {
+      justify-content: flex-start;
+    }
+  }
+
+  /* 2.75rem is the 44px a finger needs. The row is allowed to squeeze: six
+     folders at full size need 284px and a 320px phone offers 278. */
+  .finder[data-enhanced]:not([data-state='closed']) .fold {
+    flex: 0 1 2.75rem;
+    min-inline-size: 2.25rem;
+  }
+
+  .finder[data-enhanced]:not([data-state='closed']) .fold__btn {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 2.75rem;
+  }
+
+  .finder[data-enhanced]:not([data-state='closed']) .fold__icon {
+    inline-size: 2rem;
+  }
+
+  .finder[data-enhanced] .fold[data-open] .fold__btn {
+    background: rgb(var(--ring-ch) / 0.16);
+  }
+
+  /* In the row there is no room for names, so the name leaves the screen but
+     not the button: it is still what a screen reader announces, and the
+     tooltip below shows it to everyone else. */
+  .finder[data-enhanced]:not([data-state='closed']) .fold__name {
+    inset: auto;
+    translate: none;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    opacity: 0;
+    transition: none;
+  }
+
+  .finder[data-enhanced]:not([data-state='closed']) .fold__btn::after {
+    content: attr(data-name);
+    position: absolute;
+    inset-block-end: calc(100% + 0.5rem);
+    inset-inline-start: 50%;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid rgb(var(--frost-ch) / 0.18);
+    border-radius: 8px;
+    background: rgb(var(--void-ch) / 0.94);
+    color: var(--frost);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    transition:
+      opacity var(--dur-fast) var(--ease-out-quart),
+      transform var(--dur-fast) var(--ease-out-quart);
+  }
+
+  /* the first folders sit against the window's edge: their tooltip grows to
+     the right instead of being cut off */
+  @container stage (min-width: 44rem) {
+    .finder[data-enhanced]:not([data-state='closed']) .fold:nth-child(-n + 2) .fold__btn::after {
+      inset-inline-start: 0;
+      transform: translate(0, 4px);
+    }
+
+    .finder[data-enhanced]:not([data-state='closed']) .fold:nth-child(-n + 2) .fold__btn:hover::after,
+    .finder[data-enhanced]:not([data-state='closed']) .fold:nth-child(-n + 2) .fold__btn:focus-visible::after {
+      transform: translate(0, 0);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .finder[data-enhanced]:not([data-state='closed']) .fold__btn:hover::after {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+
+  .finder[data-enhanced]:not([data-state='closed']) .fold__btn:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* The row is painted OVER the waiting cards, which is what makes them look
+     as if they stand behind it. So it has to be opaque. */
+  .finder[data-enhanced] .finder__strip {
+    display: block;
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 20;
+    block-size: var(--strip);
+    border-block-start: 1px solid rgb(var(--glacier-ch) / 0.12);
+    background:
+      linear-gradient(rgb(var(--frost-ch) / 0.035), rgb(var(--frost-ch) / 0.035)),
+      var(--panel);
+    opacity: 0;
+    transition: opacity 200ms linear;
+  }
+
+  .finder[data-enhanced]:not([data-state='closed']) .finder__strip {
+    opacity: 1;
+  }
+
+  .finder[data-enhanced] .finder__ruler {
+    display: block;
+    position: absolute;
+    inline-size: var(--peek);
+    block-size: var(--strip);
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* ---- the cards -------------------------------------------------------- */
+
+  .finder[data-enhanced] .fold__works {
+    display: block;
+  }
+
+  /* Put away by default: this is a card whose folder is not open. It goes home
+     quickly (leaving is faster than arriving), fades once it is nearly there,
+     and only then stops being reachable, so a card is never focusable while
+     it cannot be seen. --d staggers the cards of one folder. */
+  .finder[data-enhanced] .card__btn {
+    position: absolute;
+    inset-inline-start: var(--slot-x);
+    inset-block-start: var(--slot-y);
+    z-index: 1;
+    inline-size: var(--slot-w);
+    block-size: var(--slot-h);
+    cursor: pointer;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      transform 300ms var(--ease-out-quint) var(--d, 0ms),
+      opacity 120ms linear calc(var(--d, 0ms) + 180ms),
+      visibility 0s linear 560ms;
+  }
+
+  .finder[data-enhanced] .fold[data-open] .card__btn {
+    visibility: visible;
+    opacity: 1;
+    transition:
+      transform var(--move) var(--ease-out-quint) var(--d, 0ms),
+      opacity 90ms linear var(--d, 0ms),
+      visibility 0s;
+  }
+
+  /* While the window is being resized the cards follow the new size at once:
+     animating to a moving target only makes them lag behind it. */
+  .finder[data-still] .card__btn,
+  .finder[data-still] .fold__icon {
+    transition: none !important;
+  }
+
+  .finder[data-enhanced] .card__face {
+    aspect-ratio: auto;
+    transition:
+      translate 200ms var(--ease-out-quart),
+      scale var(--dur-fast) var(--ease-out-quart),
+      border-color 200ms var(--ease-out-quart);
+  }
+
+  /* "Coming soon" is printed on the card, so it grows and shrinks with it.
+
+     In a hand each card covers the right side of the one before it. --see is
+     the share of a fanned card that stays in view (the script sets it from the
+     real fan; 1 means all of it). The label is kept inside that share: no
+     wider than it, in type small enough for its longest word to fit, and
+     moved from the middle of the card to the middle of what shows. A centred
+     label was cut in half; on the tall phone cards two neighbours' labels ran
+     into each other.
+
+     The type has a floor of 1.9rem on the open card, which is about 12px once
+     a card is scaled down into a phone-width fan. */
+  .finder[data-enhanced] .card__soon {
+    max-inline-size: calc(var(--slot-w) * var(--see, 1) * 0.94);
+    padding: 0;
+    font-size: min(
+      max(calc(var(--slot-w) * 0.075), 1.9rem),
+      calc(var(--slot-w) * var(--see, 1) / 4.4)
+    );
+    transition:
+      translate var(--move) var(--ease-out-quint),
+      opacity 160ms linear;
+  }
+
+  /* it slides back to the middle as the card opens */
+  .finder[data-enhanced] .card__btn[aria-pressed='false'] .card__soon {
+    translate: calc(var(--slot-w) * (var(--see, 1) - 1) / 2) 0;
+  }
+
+  /* a waiting card is too small to read: an unreadable label is only noise */
+  .finder[data-enhanced][data-state='work'] .card__btn[aria-pressed='false'] .card__soon {
+    opacity: 0;
+  }
+
+  /* The outline is drawn on the face and divided by the card's scale for the
+     same reason as the border: a ring drawn on a card at 40% would be 0.8px. */
+  .finder[data-enhanced] .card__btn:focus-visible {
+    outline: none;
+  }
+
+  .finder[data-enhanced] .card__btn:focus-visible .card__face {
+    outline: calc(2px / var(--k, 1)) solid var(--ring);
+    outline-offset: calc(3px / var(--k, 1));
+  }
+
+  .finder[data-enhanced] .card__btn:active .card__face {
+    scale: 0.985;
+  }
+
+  /* in the fan, the card under the pointer lifts out of the hand */
+  @media (hover: hover) and (pointer: fine) {
+    .finder[data-enhanced][data-state='fan'] .card__btn:hover .card__face,
+    .finder[data-enhanced][data-state='work'] .card__btn[aria-pressed='false']:hover .card__face {
+      translate: 0 -6%;
+      border-color: rgb(var(--ring-ch) / 0.7);
+    }
+  }
+
+  /* ---- the open work's words -------------------------------------------- */
+
+  .finder[data-enhanced] .card__info,
+  .finder[data-enhanced] .card[data-empty] .card__info {
+    display: grid;
+    align-content: start;
+    position: absolute;
+    z-index: 16;
+    inset-inline-start: var(--slot-x);
+    inset-block-start: calc(var(--slot-y) + var(--slot-h) + 0.85rem);
+    inline-size: var(--slot-w);
+    margin: 0;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity 120ms linear,
+      transform 120ms linear,
+      visibility 0s linear 120ms;
+  }
+
+  /* the words arrive after the card has started to grow, not with it */
+  .finder[data-enhanced] .card[data-current] .card__info {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 240ms linear 140ms,
+      transform 360ms var(--ease-out-quint) 140ms,
+      visibility 0s;
+  }
+
+  .finder[data-enhanced] .fold[data-shape='tall'] .card__info {
+    inset-inline-start: calc(var(--slot-x) + var(--slot-w) + 1rem);
+    inset-inline-end: 1rem;
+    inset-block-start: var(--slot-y);
+    inline-size: auto;
+  }
+
+  @container stage (min-width: 44rem) {
+    .finder[data-enhanced] .card__info,
+    .finder[data-enhanced] .card[data-empty] .card__info {
+      align-content: center;
+      inset-inline-start: calc(var(--slot-x) + var(--slot-w) + 1.75rem);
+      inset-inline-end: 4.25rem;
+      inset-block-start: var(--slot-y);
+      inline-size: auto;
+      block-size: var(--slot-h);
+    }
+
+    .finder[data-enhanced] .fold[data-shape='tall'] .card__info {
+      inset-inline-start: 46cqi;
+      inset-inline-end: 4.25rem;
+    }
+
+    .finder[data-enhanced] .card__title {
+      font-size: 1.3rem;
+    }
+  }
+
+  /* ---- the arrows ------------------------------------------------------- */
+
+  .finder[data-enhanced] .pager {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    z-index: 40;
+    inset-block-start: calc(var(--slot-y) + var(--slot-h) / 2 - 1.25rem);
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    padding: 0;
+    border: 1px solid rgb(var(--frost-ch) / 0.36);
+    border-radius: 50%;
+    background: rgb(var(--void-ch) / 0.82);
+    color: var(--ink);
+    cursor: pointer;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 160ms linear,
+      visibility 0s linear 160ms,
+      scale var(--dur-fast) var(--ease-out-quart),
+      border-color var(--dur-fast) var(--ease-out-quart);
+  }
+
+  .finder[data-enhanced][data-state='work'] .pager {
+    visibility: visible;
+    opacity: 1;
+    transition:
+      opacity 200ms linear 160ms,
+      visibility 0s,
+      scale var(--dur-fast) var(--ease-out-quart),
+      border-color var(--dur-fast) var(--ease-out-quart);
+  }
+
+  .pager:hover {
+    border-color: var(--ring);
+  }
+
+  .pager:active {
+    scale: 0.94;
+  }
+
+  .pager svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  /* on a narrow stage the arrows ride the two edges of the open card */
+  .finder[data-enhanced] .pager--prev {
+    inset-inline-start: max(0.25rem, calc(var(--slot-x) - 1.25rem));
+  }
+
+  .finder[data-enhanced] .pager--next {
+    inset-inline-start: min(100cqi - 2.75rem, calc(var(--slot-x) + var(--slot-w) - 1.25rem));
+  }
+
+  /* a tall card leaves a column of words beside it; the arrows go to the
+     foot of that column rather than on top of the first letters */
+  .finder[data-enhanced][data-shape='tall'] .pager {
+    inset-block-start: calc(var(--slot-y) + var(--slot-h) - 2.5rem);
+  }
+
+  .finder[data-enhanced][data-shape='tall'] .pager--prev {
+    inset-inline-start: calc(var(--slot-x) + var(--slot-w) + 1rem);
+  }
+
+  .finder[data-enhanced][data-shape='tall'] .pager--next {
+    inset-inline-start: calc(var(--slot-x) + var(--slot-w) + 4rem);
+  }
+
+  /* with room to spare they stand at the two ends of the window */
+  @container stage (min-width: 44rem) {
+    .finder[data-enhanced] .pager,
+    .finder[data-enhanced][data-shape='tall'] .pager {
+      inset-block-start: calc(var(--slot-y) + var(--slot-h) / 2 - 1.25rem);
+    }
+
+    .finder[data-enhanced] .pager--prev,
+    .finder[data-enhanced][data-shape='tall'] .pager--prev {
+      inset-inline-start: 0.9rem;
+    }
+
+    .finder[data-enhanced] .pager--next,
+    .finder[data-enhanced][data-shape='tall'] .pager--next {
+      inset-inline-start: auto;
+      inset-inline-end: 0.9rem;
+    }
+  }
+
+  /* A sideways swipe on the open work belongs to the window; up and down
+     still scroll the page. */
+  .finder[data-enhanced][data-state='work'] .finder__stage {
+    touch-action: pan-y;
+  }
+
+  /* ========================================================================
+     the window filling the screen
+     ======================================================================== */
+
+  .finder[data-full] {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-window);
+    display: flex;
+    flex-direction: column;
+    max-inline-size: none;
+    border: 0;
+    border-radius: 0;
+    background: var(--panel);
+  }
+
+  .finder[data-full] .finder__stage {
+    flex: 1;
+    min-block-size: 0;
+    block-size: auto;
+  }
+
+  /* ========================================================================
+     reduced motion: nothing travels. Cards and folders are simply in their
+     new place, and what appears or disappears fades.
+     ======================================================================== */
+
+  @media (prefers-reduced-motion: reduce) {
+    .finder[data-enhanced] .card__btn {
+      transition:
+        opacity 120ms linear,
+        visibility 0s linear 120ms;
+    }
+
+    .finder[data-enhanced] .fold[data-open] .card__btn {
+      transition:
+        opacity 120ms linear,
+        visibility 0s;
+    }
+
+    .finder[data-enhanced] .card__info,
+    .finder[data-enhanced] .card[data-current] .card__info {
+      transform: none;
+      transition:
+        opacity 120ms linear,
+        visibility 0s;
+    }
+
+    .finder[data-enhanced] .fold__icon,
+    .finder[data-enhanced] .fold__btn,
+    .finder[data-enhanced] .fold__btn::after,
+    .finder[data-enhanced] .card__face,
+    .fold__front,
+    .fold__page,
+    .light,
+    .pager {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { reduce, initial, fanPoses, handPoses, tuckedPoses } from '../finder';
+  import type { FinderAction, FinderState, Pose, Box, Size } from '../finder';
+
+  /**
+   * The controller. It decides nothing: `reduce` says which state follows an
+   * action and the pose functions say where each card goes. What is left here
+   * is measuring the page, writing transforms, and keeping focus and the
+   * accessible state in step with what is on screen.
+   */
+
+  interface Fold {
+    id: string;
+    name: string;
+    el: HTMLElement;
+    btn: HTMLButtonElement;
+    icon: HTMLElement;
+    /** the list items, which carry `data-current` for the open work */
+    items: HTMLElement[];
+    /** the card buttons: what is moved, pressed and focused */
+    cards: HTMLButtonElement[];
+    /** true while the cards are put away inside the folder and hidden */
+    home: boolean;
+    timer: number;
+  }
+
+  interface Placed {
+    pose: Pose;
+    z: number;
+  }
+
+  function start(finder: HTMLElement) {
+    const one = <T extends HTMLElement = HTMLElement>(selector: string) =>
+      finder.querySelector<T>(selector)!;
+    const all = <T extends HTMLElement = HTMLElement>(selector: string, within: ParentNode = finder) =>
+      [...within.querySelectorAll<T>(selector)];
+
+    const stage = one('[data-stage]');
+    const ruler = one('[data-ruler]');
+    const status = one('[data-status]');
+    const lights = {
+      box: one('[data-lights]'),
+      close: one<HTMLButtonElement>('[data-light="close"]'),
+      back: one<HTMLButtonElement>('[data-light="back"]'),
+      full: one<HTMLButtonElement>('[data-light="full"]'),
+    };
+    const crumbs = {
+      title: one('[data-crumb="title"]'),
+      root: one('[data-crumb="root"]'),
+      folder: one('[data-crumb="folder"]'),
+      here: one('[data-crumb="folder-here"]'),
+      work: one('[data-crumb="work"]'),
+      seps: all('[data-sep]'),
+    };
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const of = finder.dataset.of ?? '';
+
+    const folds: Fold[] = all('[data-folder]').map((el) => ({
+      id: el.dataset.folder!,
+      name: el.querySelector('[data-fold-name]')!.textContent!.trim(),
+      el,
+      btn: el.querySelector<HTMLButtonElement>('[data-fold-btn]')!,
+      icon: el.querySelector<HTMLElement>('[data-fold-icon]')!,
+      items: all('[data-card]', el),
+      cards: all<HTMLButtonElement>('[data-card-btn]', el),
+      home: true,
+      timer: 0,
+    }));
+    const find = (id: string | null) => folds.find((fold) => fold.id === id) ?? null;
+
+    let state: FinderState = initial;
+
+    /* ---- measuring ------------------------------------------------------ */
+
+    /** An element's box as it is drawn right now, in stage coordinates. */
+    const boxIn = (el: Element): Box => {
+      const s = stage.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+    };
+
+    /** The slot: where a folder's cards are laid out, before any transform.
+        offset* is used because it ignores transforms, and every card of a
+        folder shares one slot, so the first card answers for all of them. */
+    const slotOf = (fold: Fold) => {
+      const card = fold.cards[0];
+      const size: Size = { w: card.offsetWidth, h: card.offsetHeight };
+      return { size, x: card.offsetLeft + size.w / 2, y: card.offsetTop + size.h / 2 };
+    };
+
+    /* ---- placing cards -------------------------------------------------- */
+
+    /** Where every card of a folder belongs in the current state. `home` is
+        the folder's icon, for a folder that is not the open one. */
+    function targets(fold: Fold, home: Box): Placed[] {
+      const slot = slotOf(fold);
+      const count = fold.cards.length;
+      const room: Size = { w: stage.clientWidth, h: stage.clientHeight };
+      const strip = ruler.offsetHeight;
+
+      if (state.folder !== fold.id) {
+        return tuckedPoses(count, home, slot.size).map((pose, i) => ({ pose, z: i + 1 }));
+      }
+
+      /* How much of a fanned card stays in view: the step to its neighbour
+         over its own width. The stylesheet keeps the "Coming soon" label
+         inside that share. Worked out here because only the real fan knows. */
+      const fan = fanPoses(count, room, slot.size, strip);
+      const shown = count > 1 ? (fan[1].x - fan[0].x) / (slot.size.w * fan[0].scale) : 1;
+      fold.el.style.setProperty('--see', Math.min(1, Math.max(0.2, shown)).toFixed(3));
+
+      if (state.work === null) {
+        return fan.map((pose, i) => ({ pose, z: i + 1 }));
+      }
+
+      const waiting = handPoses(count - 1, room, slot.size, strip, ruler.offsetWidth);
+      let next = 0;
+      return fold.cards.map((_, i) => {
+        if (i === state.work) return { pose: { x: slot.x, y: slot.y, rot: 0, scale: 1 }, z: 15 };
+        const pose = waiting[next];
+        next += 1;
+        return { pose, z: next };
+      });
+    }
+
+    /** Writes poses into the cards. The function list is always translate,
+        rotate, scale in that order: transitions interpolate matching lists
+        term by term, and fall back to a matrix (which can spin a card the
+        long way round) when the lists differ. */
+    function put(fold: Fold, placed: Placed[], delay: (index: number) => number) {
+      const slot = slotOf(fold);
+      fold.cards.forEach((card, i) => {
+        const { pose, z } = placed[i];
+        card.style.setProperty('--d', `${delay(i)}ms`);
+        card.style.setProperty('--k', pose.scale.toFixed(4));
+        card.style.zIndex = String(z);
+        card.style.transform =
+          `translate(${(pose.x - slot.x).toFixed(2)}px, ${(pose.y - slot.y).toFixed(2)}px) ` +
+          `rotate(${pose.rot.toFixed(3)}deg) scale(${pose.scale.toFixed(4)})`;
+      });
+    }
+
+    /** Makes a change with transitions off, so it is where things START. */
+    function jump(elements: HTMLElement[], change: () => void) {
+      for (const el of elements) el.style.transition = 'none';
+      change();
+      // the browser has to see the start before it is given the end
+      void stage.offsetWidth;
+      for (const el of elements) el.style.transition = '';
+    }
+
+    /** Everything on screen takes its place at once, without travelling. */
+    function settle() {
+      finder.setAttribute('data-still', '');
+      for (const fold of folds) {
+        if (fold.home) continue;
+        put(fold, targets(fold, boxIn(fold.icon)), () => 0);
+      }
+      void stage.offsetWidth;
+      finder.removeAttribute('data-still');
+    }
+
+    /* A folder's pictures are lazy: there may be thirty of them, and most
+       readers open one folder or none. But a lazy picture inside a card that is
+       put away was still not loaded a second and a half after its folder
+       opened, so the cards flew out blank. The pictures of a folder are asked
+       for as soon as someone shows interest in it — the pointer arrives, focus
+       arrives, or it opens — and are there by the time the cards land. */
+    const warm = (fold: Fold) => {
+      for (const img of all<HTMLImageElement>('img[loading="lazy"]', fold.el)) img.loading = 'eager';
+    };
+
+    /* ---- the accessible state and the words ----------------------------- */
+
+    function paint() {
+      const open = find(state.folder);
+
+      finder.dataset.state = open === null ? 'closed' : state.work === null ? 'fan' : 'work';
+      if (open) finder.dataset.shape = open.el.dataset.shape ?? 'wide';
+      finder.toggleAttribute('data-full', state.full);
+      document.documentElement.toggleAttribute('data-finder-full', state.full);
+
+      for (const fold of folds) {
+        const isOpen = fold === open;
+        fold.el.toggleAttribute('data-open', isOpen);
+        fold.btn.setAttribute('aria-expanded', String(isOpen));
+        fold.cards.forEach((card, i) => {
+          const current = isOpen && state.work === i;
+          card.setAttribute('aria-pressed', String(current));
+          fold.items[i].toggleAttribute('data-current', current);
+        });
+      }
+
+      lights.close.disabled = open === null;
+      lights.back.disabled = state.work === null;
+      lights.full.setAttribute('aria-pressed', String(state.full));
+
+      const inWork = open !== null && state.work !== null;
+      crumbs.title.hidden = open !== null;
+      crumbs.root.hidden = open === null;
+      crumbs.seps[0].hidden = open === null;
+      crumbs.folder.hidden = !inWork;
+      crumbs.here.hidden = open === null || inWork;
+      crumbs.seps[1].hidden = !inWork;
+      crumbs.work.hidden = !inWork;
+      if (open) {
+        crumbs.folder.textContent = open.name;
+        crumbs.here.textContent = open.name;
+      }
+      if (open && state.work !== null) {
+        crumbs.work.textContent = open.items[state.work].dataset.crumbText ?? '';
+        status.textContent =
+          `${open.cards[state.work].getAttribute('aria-label')}, ` +
+          `${state.work + 1} ${of} ${open.cards.length}`;
+      } else {
+        status.textContent = open ? open.name : '';
+      }
+    }
+
+    /* ---- from one state to the next ------------------------------------- */
+
+    function render(prev: FinderState, quick: boolean) {
+      const was = find(prev.folder);
+      const now = find(state.folder);
+      const still = calm.matches;
+
+      /* The window growing to fill the screen changes the size of everything
+         in it. There is no meaningful path from the old layout to the new one,
+         so nothing travels: the window fades in at its new size. */
+      if (prev.full !== state.full) {
+        paint();
+        settle();
+        if (!still) finder.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+        return;
+      }
+
+      /* FIRST. The folders trade places between the window and the row only
+         when the window opens or closes; the icons are measured where they are
+         drawn now. So is the folder being opened: its cards start inside it. */
+      const rowMoves = (was === null) !== (now === null) && !still;
+      const before = rowMoves ? folds.map((fold) => fold.icon.getBoundingClientRect()) : null;
+      const origin = now !== null && now !== was && now.home && !still ? boxIn(now.icon) : null;
+
+      finder.toggleAttribute('data-quick', quick);
+      paint();
+
+      /* LAST. The same icons in the new layout, with no transform in the way. */
+      if (before) {
+        for (const fold of folds) {
+          fold.icon.style.transition = 'none';
+          fold.icon.style.transform = 'none';
+        }
+      }
+      const after = before ? folds.map((fold) => fold.icon.getBoundingClientRect()) : null;
+
+      /* The folder that was open: its cards go home to where it is NOW, last
+         card first, and are marked as put away once they have had time to
+         arrive. Re-opening it before then picks the cards up in mid-air. */
+      if (was && was !== now) {
+        const last = was.cards.length - 1;
+        put(was, targets(was, boxIn(was.icon)), (i) => (last - i) * 20);
+        window.clearTimeout(was.timer);
+        was.timer = window.setTimeout(() => {
+          was.home = true;
+        }, 600);
+      }
+
+      if (now) {
+        window.clearTimeout(now.timer);
+        warm(now);
+        const fresh = now !== was;
+        if (origin) {
+          const slot = slotOf(now);
+          const tucked = tuckedPoses(now.cards.length, origin, slot.size);
+          jump(now.cards, () => put(now, tucked.map((pose, i) => ({ pose, z: i + 1 })), () => 0));
+        }
+        now.home = false;
+        // dealt one after another when the folder opens; together after that
+        put(now, targets(now, boxIn(now.icon)), (i) => (fresh ? 50 + i * 45 : 0));
+      }
+
+      /* INVERT, then PLAY: each icon is drawn back where it was and released. */
+      if (before && after) {
+        folds.forEach((fold, i) => {
+          const a = before[i];
+          const b = after[i];
+          fold.icon.style.transform =
+            `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`;
+        });
+        void stage.offsetWidth;
+        for (const fold of folds) {
+          fold.icon.style.transition = '';
+          fold.icon.style.transform = '';
+        }
+      }
+    }
+
+    function dispatch(action: FinderAction, quick = false) {
+      const prev = state;
+      state = reduce(state, action);
+      if (state !== prev) render(prev, quick);
+    }
+
+    /* ---- pointer -------------------------------------------------------- */
+
+    let swipedAt = -Infinity;
+
+    finder.addEventListener('click', (event) => {
+      const el = (event.target as Element).closest<HTMLElement>('[data-act]');
+      // the tap that ends a swipe is not also a press on whatever is under it
+      if (!el || performance.now() - swipedAt < 400) return;
+
+      const open = find(state.folder);
+      const own = el.closest<HTMLElement>('[data-folder]');
+
+      switch (el.dataset.act) {
+        case 'open':
+          if (own) dispatch({ type: 'open', folder: own.dataset.folder! });
+          break;
+        case 'pick':
+          if (open && own === open.el) {
+            dispatch({ type: 'pick', work: open.cards.indexOf(el as HTMLButtonElement) });
+          }
+          break;
+        case 'close':
+          dispatch({ type: 'close' });
+          // the control that was pressed is gone or disabled now: focus goes
+          // to the folder, which is where the reader has returned to
+          open?.btn.focus({ preventScroll: true });
+          break;
+        case 'back': {
+          const index = state.work;
+          dispatch({ type: 'back' });
+          if (open && index !== null) open.cards[index].focus({ preventScroll: true });
+          break;
+        }
+        case 'full':
+          dispatch({ type: 'full' });
+          break;
+        case 'prev':
+        case 'next':
+          if (open) {
+            dispatch({ type: 'step', by: el.dataset.act === 'next' ? 1 : -1, count: open.cards.length });
+          }
+          break;
+      }
+    });
+
+    /* A sideways swipe on the open work turns to the next or the previous
+       one. Decided on release, from the distance and the speed together: a
+       short quick flick counts, a slow drag has to go further. */
+    let touch: { id: number; x: number; y: number; at: number } | null = null;
+
+    stage.addEventListener('pointerdown', (event) => {
+      if (state.work === null || event.pointerType === 'mouse' || !event.isPrimary) return;
+      touch = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp };
+    });
+
+    stage.addEventListener('pointercancel', () => {
+      touch = null;
+    });
+
+    stage.addEventListener('pointerup', (event) => {
+      const open = find(state.folder);
+      if (!touch || event.pointerId !== touch.id || !open) return;
+      const dx = event.clientX - touch.x;
+      const dy = event.clientY - touch.y;
+      const speed = Math.abs(dx) / Math.max(1, event.timeStamp - touch.at);
+      touch = null;
+
+      if (Math.abs(dx) < Math.abs(dy) * 1.5) return; // that was the page scrolling
+      if (Math.abs(dx) < 56 && !(Math.abs(dx) > 24 && speed > 0.4)) return;
+
+      swipedAt = performance.now();
+      dispatch({ type: 'step', by: dx < 0 ? 1 : -1, count: open.cards.length });
+    });
+
+    /* ---- keyboard ------------------------------------------------------- */
+
+    finder.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const open = find(state.folder);
+
+      if (event.key === 'Escape') {
+        if (!open && !state.full) return;
+        const inside = open?.el.contains(document.activeElement) ?? false;
+        dispatch({ type: 'escape' }, true);
+        // if that closed the folder, its cards are gone from under the focus
+        if (open && inside && state.folder === null) open.btn.focus({ preventScroll: true });
+        event.preventDefault();
+        return;
+      }
+
+      if (!open || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+      const by = event.key === 'ArrowRight' ? 1 : -1;
+      const count = open.cards.length;
+      const focused = open.cards.indexOf(document.activeElement as HTMLButtonElement);
+
+      if (state.work !== null) {
+        // an open work: the arrows turn to the next one, and focus follows it
+        dispatch({ type: 'step', by, count }, true);
+        if (focused !== -1 && state.work !== null) open.cards[state.work].focus({ preventScroll: true });
+      } else {
+        // the fan: the arrows walk along the cards
+        const next = focused === -1 ? (by === 1 ? 0 : count - 1) : (focused + by + count) % count;
+        open.cards[next].focus({ preventScroll: true });
+      }
+      event.preventDefault();
+    });
+
+    /* A window that fills the screen covers the page. If focus walks out of
+       it, the reader would be on a control they cannot see, so the window
+       gives the screen back. */
+    finder.addEventListener('focusout', (event) => {
+      const to = event.relatedTarget as Node | null;
+      if (state.full && to && !finder.contains(to)) dispatch({ type: 'full' });
+    });
+
+    /* ---- go -------------------------------------------------------------- */
+
+    finder.setAttribute('data-enhanced', '');
+    lights.box.removeAttribute('aria-hidden');
+    lights.full.disabled = false;
+    for (const fold of folds) {
+      fold.btn.removeAttribute('aria-disabled');
+      for (const card of fold.cards) card.removeAttribute('aria-disabled');
+    }
+    for (const pager of all('[data-pager]')) pager.hidden = false;
+    for (const fold of folds) {
+      fold.btn.addEventListener('pointerenter', () => warm(fold), { once: true });
+      fold.btn.addEventListener('focus', () => warm(fold), { once: true });
+    }
+    paint();
+
+    if ('ResizeObserver' in window) new ResizeObserver(settle).observe(stage);
+  }
+
+  const finder = document.querySelector<HTMLElement>('[data-finder]');
+  if (finder) start(finder);
+</script>

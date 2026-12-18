@@ -2,7 +2,7 @@
      Scope today is the landing hero and the top bar. Sections are being added
      one at a time; re-run $impeccable document as the system grows. -->
 ---
-name: lambdasoft
+name: Hamza Kamkoum
 description: Full-stack software partner. Web, mobile, desktop, cloud, AI.
 colors:
   void: "#02081C"
@@ -44,13 +44,13 @@ components:
     typography: "500 0.9375rem"
 ---
 
-# Design System: lambdasoft
+# Design System: Hamza Kamkoum
 
 ## Overview
 
 **Creative North Star: "Still Water"**
 
-A flat black sea at night with a single ring of light burning under the surface. Nothing on the surface moves, and all of the energy is below it. That is the argument lambdasoft is making: the interesting work is underneath, in the infrastructure and the code, not in the thing the customer looks at.
+A flat black sea at night with a single ring of light burning under the surface. Nothing on the surface moves, and all of the energy is below it. That is the argument Hamza Kamkoum is making: the interesting work is underneath, in the infrastructure and the code, not in the thing the customer looks at.
 
 The whole system is derived from one photograph, `src/assets/night-water.jpg`. Its sky supplies the page background, its ring supplies the accent, and its composition dictates the layout: the frame is dark and empty for its top half, then the horizon ignites and the glowing pool takes over. Because light type fails against that glow, **all content lives in the top of the frame and the lower half is left to the photograph**. The restraint is not stylistic, it is measured.
 
@@ -147,7 +147,7 @@ A label with a rule under it and an arrow beside it, used for the quieter top-ba
 
 ### Top bar
 - Fixed, transparent over the hero, becoming a 72% Void surface with a 14px blur and a faint frost hairline once the hero has scrolled past.
-- Three columns: wordmark left with the lambda glyph in Ring, section links centred, one ghost action right. The grid keeps the centre column optically centred in the viewport regardless of how wide the wordmark or action become.
+- Three columns: wordmark left with the mark in Ring, section links centred, one ghost action right. The grid keeps the centre column optically centred in the viewport regardless of how wide the wordmark or action become.
 - Links hide below 58rem, leaving wordmark and action. A mobile menu lands when there is enough navigation to justify one.
 - Link hover grows a 1px Ring underline from the centre. That is the entire interaction budget for a nav link.
 - **The links currently point at sections that do not exist yet** (`#build`, `#process`, `#contact`). This is a deliberate, time-boxed state: those three sections are the next thing built. If they are not built, the links must be removed rather than left dangling.

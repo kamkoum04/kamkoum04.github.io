@@ -1,0 +1,131 @@
+---
+/**
+ * Certifications: six badges, each with its full name and issuer.
+ *
+ * No cards. A badge is already a framed object, and putting a frame around a
+ * frame is the kind of nesting this page avoids. The row sits on the page
+ * background and the captions carry the facts.
+ *
+ * Names and issuers are proper nouns, so they are not translated and live here
+ * rather than in ui.ts. Three of the source badges are 80px wide, so every
+ * badge is drawn at 80 CSS px: larger would blur the small ones.
+ */
+import { Image } from 'astro:assets';
+import cka from '../assets/certs/cka.png';
+import ckad from '../assets/certs/ckad.png';
+import terraform from '../assets/certs/terraform.png';
+import rhcsa from '../assets/certs/rhcsa.png';
+import awsSaa from '../assets/certs/aws-saa.png';
+import awsCloudops from '../assets/certs/aws-cloudops.png';
+import { useTranslations } from '../i18n/utils';
+
+const t = useTranslations(Astro.currentLocale);
+
+const certs = [
+  { img: awsSaa, name: 'AWS Certified Solutions Architect', level: 'Associate', issuer: 'Amazon Web Services' },
+  { img: awsCloudops, name: 'AWS Certified CloudOps Engineer', level: 'Associate', issuer: 'Amazon Web Services' },
+  { img: cka, name: 'Certified Kubernetes Administrator', level: 'CKA', issuer: 'The Linux Foundation' },
+  { img: ckad, name: 'Certified Kubernetes Application Developer', level: 'CKAD', issuer: 'The Linux Foundation' },
+  { img: terraform, name: 'HashiCorp Certified: Terraform Associate', level: '003', issuer: 'HashiCorp' },
+  { img: rhcsa, name: 'Red Hat Certified System Administrator', level: 'RHCSA', issuer: 'Red Hat' },
+];
+---
+
+<section id="certifications" class="certs">
+  <div class="shell">
+    <header class="certs__head rise">
+      <h2>{t.certs.heading}</h2>
+      <p>{t.certs.intro}</p>
+    </header>
+
+    <ul class="certs__list">
+      {
+        certs.map((cert, i) => (
+          <li class="cert rise" data-anim-delay={60 + i * 45}>
+            <Image class="cert__badge" src={cert.img} alt="" width={160} height={160} loading="lazy" />
+            <h3 class="cert__name">{cert.name}</h3>
+            <p class="cert__meta">
+              {cert.level} &middot; {cert.issuer}
+            </p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .certs {
+    padding-block: clamp(4.5rem, 9vw, 8rem);
+  }
+
+  .certs__head {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-md);
+    text-align: center;
+    margin-block-end: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .certs__head h2 {
+    font-size: clamp(2rem, 1.3rem + 2.2vw, 3rem);
+  }
+
+  .certs__head p {
+    max-width: 52ch;
+    color: var(--ink-muted);
+    font-size: var(--text-lead);
+    line-height: 1.62;
+  }
+
+  .certs__list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--space-2xl) var(--space-lg);
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (min-width: 44rem) {
+    .certs__list {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (min-width: 68rem) {
+    .certs__list {
+      grid-template-columns: repeat(6, 1fr);
+    }
+  }
+
+  .cert {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--space-xs);
+    text-align: center;
+  }
+
+  .cert__badge {
+    inline-size: 5rem;
+    block-size: 5rem;
+    object-fit: contain;
+    margin-block-end: var(--space-sm);
+  }
+
+  .cert__name {
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+  }
+
+  .cert__meta {
+    color: var(--ink-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+</style>

@@ -34,22 +34,25 @@ const alternates = locales.map((code) => ({
  * placeholder inbox as machine-readable fact is how it ends up quoted back.
  */
 const org = {
-  '@type': 'Organization',
-  '@id': new URL('/#organization', Astro.site).href,
+  '@type': 'Person',
+  '@id': new URL('/#person', Astro.site).href,
   name: site.name,
+  jobTitle: site.role,
   url: new URL('/', Astro.site).href,
   description: description,
-  ...(site.emailIsPlaceholder
-    ? {}
-    : { contactPoint: { '@type': 'ContactPoint', contactType: 'sales', email: site.email } }),
+  ...(site.emailIsPlaceholder ? {} : { email: site.email }),
+  sameAs: [site.github, site.linkedin],
   knowsAbout: [
-    'Web application development',
-    'Mobile application development',
-    'Desktop application development',
+    'User interface design',
+    'Frontend development',
+    'System architecture',
+    'Backend development',
     'Cloud infrastructure',
-    'Agentic AI',
-    'Generative AI',
+    'Kubernetes',
+    'Terraform',
+    'CI/CD',
     'Application security',
+    'Agentic AI',
   ],
 };
 
@@ -105,7 +108,7 @@ const jsonLd = {
 
         var seen = false;
         try {
-          seen = !!sessionStorage.getItem('lambdasoft:intro');
+          seen = !!sessionStorage.getItem('hk:intro');
         } catch (e) {}
 
         if (force === true || (!reduced && !seen)) {
@@ -121,10 +124,10 @@ const jsonLd = {
     <meta name="theme-color" content="#02081c" />
     <meta name="color-scheme" content="dark" />
     {/* The tab icon is the brand mark. The vector comes first deliberately:
-        the mark is a raster with real 3D shading, and at 16x16 that shading has
-        nowhere to go, so brand/README.md ships favicon-mark.svg as the same
-        lambda redrawn flat. Browsers that prefer SVG get the crisp one; the
-        PNGs, cut from mark.png, cover everything else. */}
+        the mark has real 3D shading, and at 16x16 that shading has nowhere to
+        go, so favicon-mark.svg is the same K drawn flat. The 32 and 16px PNGs
+        are that flat drawing too; the touch icon is the shaded mark. All of
+        them are written by scripts/brand/build.py. */}
     <link rel="icon" href={`${import.meta.env.BASE_URL}brand/favicon-mark.svg`} type="image/svg+xml" />
     <link rel="icon" href={`${import.meta.env.BASE_URL}brand/favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="icon" href={`${import.meta.env.BASE_URL}brand/favicon-16.png`} sizes="16x16" type="image/png" />
@@ -205,7 +208,7 @@ const jsonLd = {
         // without dispatching; content can survive a broken intro, never the
         // other way round.
         if (document.documentElement.hasAttribute('data-intro')) {
-          window.addEventListener('lambda:intro-done', start, { once: true });
+          window.addEventListener('intro:done', start, { once: true });
           window.setTimeout(start, 6000);
         } else {
           start();
