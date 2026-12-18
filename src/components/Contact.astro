@@ -14,10 +14,13 @@
  * Putting the form beside the copy spends width, which is free here, instead of
  * height, which is not.
  *
- * The form has no destination yet (see FORM_ENDPOINT in src/site.ts) and is
- * therefore inert on purpose: fields accept typing, submit is disabled, and a
- * notice says so. A form that looks live and drops messages is worse than no
- * form, because the visitor believes they made contact.
+ * The form posts to FormSubmit (FORM_ENDPOINT in src/site.ts), which forwards
+ * the message to the inbox. With JavaScript it is sent in the background and the
+ * answer appears under the button; without it, the plain POST still works and
+ * FormSubmit's own pages take over. If FORM_ENDPOINT is emptied the form goes
+ * inert on purpose: fields accept typing, submit is disabled, and a notice says
+ * so. A form that looks live and drops messages is worse than no form, because
+ * the visitor believes they made contact.
  */
 import { Image } from 'astro:assets';
 import night from '../assets/night-water.jpg';
@@ -67,7 +70,24 @@ const fields = [
       data-anim-delay="120"
       action={site.formIsLive ? site.formEndpoint : undefined}
       method={site.formIsLive ? 'POST' : undefined}
+      data-ajax={site.formIsLive ? site.formAjaxEndpoint : undefined}
+      data-sending={t.contact.sending}
+      data-sent={t.contact.sent}
+      data-failed={t.contact.failed}
     >
+      {
+        site.formIsLive && (
+          <Fragment>
+            <input type="hidden" name="_subject" value={t.contact.subject} />
+            <input type="hidden" name="_template" value="table" />
+            {/* a trap for bots: people never see it, FormSubmit drops any message that fills it */}
+            <p class="form__trap" aria-hidden="true">
+              <label>Leave this empty <input type="text" name="_honey" tabindex="-1" autocomplete="off" /></label>
+            </p>
+          </Fragment>
+        )
+      }
+
       {fields.map((field) => (
         <p class="field">
           <label class="field__label" for={field.id}>{field.label}</label>
@@ -98,6 +118,15 @@ const fields = [
           <path d="M4 12h15m0 0-6-6m6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
+
+      {
+        site.formIsLive && (
+          <Fragment>
+            <p class="form__result" data-result role="status" aria-live="polite"></p>
+            <p class="form__via">{t.contact.via}</p>
+          </Fragment>
+        )
+      }
 
       {
         !site.formIsLive && (
@@ -296,6 +325,41 @@ const fields = [
     color: var(--frost);
   }
 
+  /* off-screen rather than display:none, which some bots skip */
+  .form__trap {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .form__result {
+    color: var(--ink);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .form__result:empty {
+    display: none;
+  }
+
+  .form__result[data-state='busy'] {
+    color: var(--ink-muted);
+  }
+
+  .form__result[data-state='sent'] {
+    color: var(--frost);
+    font-weight: 600;
+  }
+
+  .form__via {
+    color: var(--ink-muted);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+  }
+
   /* Narrow frames make the image box portrait, and `cover` answers that by
      zooming until only a slice of the pool survives. Trading vertical space for
      a wider aspect keeps the light in frame. */
@@ -316,3 +380,49 @@ const fields = [
     }
   }
 </style>
+
+<script>
+  // Sends the form without leaving the page and says the result under the
+  // button. Without JavaScript this never runs, and the plain POST in the
+  // form's action still reaches FormSubmit.
+  const form = document.querySelector<HTMLFormElement>('form[data-ajax]');
+
+  if (form && 'fetch' in window) {
+    const result = form.querySelector<HTMLElement>('[data-result]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+    const say = (text: string, state: 'busy' | 'sent' | 'failed') => {
+      if (!result) return;
+      result.textContent = text;
+      result.dataset.state = state;
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!button || button.disabled) return;
+      button.disabled = true;
+      say(form.dataset.sending ?? '', 'busy');
+
+      try {
+        const response = await fetch(form.dataset.ajax as string, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        });
+        const data = await response.json().catch(() => ({}));
+        // FormSubmit answers success as the string "true", and also answers 200
+        // with success "false" (for example before the form is activated)
+        if (!response.ok || String(data.success) !== 'true') {
+          throw new Error(data.message || `HTTP ${response.status}`);
+        }
+        form.reset();
+        say(form.dataset.sent ?? '', 'sent');
+      } catch (error) {
+        console.warn('Contact form:', error);
+        say(form.dataset.failed ?? '', 'failed');
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+</script>

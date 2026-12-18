@@ -170,6 +170,12 @@ const en = {
     email: 'Email',
     message: 'Your message',
     send: 'Send',
+    /* the subject line of the email the message arrives as */
+    subject: 'New message from your portfolio',
+    sending: 'Sending…',
+    sent: 'Thank you, your message is on its way. I will reply by email.',
+    failed: 'Sending failed. Please email me directly instead.',
+    via: 'Messages reach my inbox through FormSubmit. Nothing is stored on this site.',
     noticeTitle: 'Not connected yet.',
     noticeBody:
       'Sending is switched off until FORM_ENDPOINT is set in src/site.ts. Nothing typed here is sent or stored. Please use the email address instead.',
@@ -313,6 +319,11 @@ const fr = {
     email: 'E-mail',
     message: 'Votre message',
     send: 'Envoyer',
+    subject: 'Nouveau message depuis le portfolio (FR)',
+    sending: 'Envoi en cours…',
+    sent: 'Merci, votre message est parti. Je vous répondrai par e-mail.',
+    failed: "L'envoi a échoué. Écrivez-moi plutôt directement par e-mail.",
+    via: "Les messages arrivent dans ma boîte via FormSubmit. Rien n'est conservé sur ce site.",
     noticeTitle: 'Pas encore connecté.',
     noticeBody:
       "L'envoi est désactivé tant que FORM_ENDPOINT n'est pas renseigné dans src/site.ts. Rien de ce qui est saisi ici n'est envoyé ni conservé. Utilisez plutôt l'adresse e-mail.",
