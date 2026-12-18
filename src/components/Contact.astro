@@ -77,7 +77,7 @@ const fields = [
       data-slow={t.contact.slow}
       data-sent-body={t.contact.sentBody}
       data-failed={t.contact.failed}
-      data-timeout={t.contact.timeout}
+      data-slower={t.contact.slower}
       data-by-email={t.contact.byEmail}
     >
       {
@@ -626,8 +626,13 @@ const fields = [
   // FormSubmit for permission first (a CORS preflight), and that question alone
   // took about 10 seconds to answer. Url-encoded data with an Accept header is
   // a "simple" request and skips it.
+  //
+  // There is no time limit, on purpose. FormSubmit can be very slow: on
+  // 18 Dec 2026 its homepage took 55 s and a send took 116 s, yet the send
+  // still succeeded. A request the page cancels is never delivered, so the
+  // page only explains the wait and lets the browser keep going.
   const SLOW_AFTER_MS = 4000;
-  const GIVE_UP_AFTER_MS = 45000;
+  const SLOWER_AFTER_MS = 20000;
 
   const form = document.querySelector<HTMLFormElement>('form[data-ajax]');
   const note = form?.querySelector<HTMLElement>('[data-note]');
@@ -677,8 +682,7 @@ const fields = [
       setState('sending');
       say(via);
       const slow = window.setTimeout(() => say(d.slow ?? ''), SLOW_AFTER_MS);
-      const controller = new AbortController();
-      const giveUp = window.setTimeout(() => controller.abort(), GIVE_UP_AFTER_MS);
+      const slower = window.setTimeout(() => say(d.slower ?? ''), SLOWER_AFTER_MS);
 
       try {
         const fields = new URLSearchParams();
@@ -687,7 +691,6 @@ const fields = [
           method: 'POST',
           headers: { Accept: 'application/json' },
           body: fields,
-          signal: controller.signal,
         });
         const data = await response.json().catch(() => ({}));
         // FormSubmit answers success as the string "true", and can answer 200
@@ -707,10 +710,10 @@ const fields = [
       } catch (error) {
         console.warn('Contact form:', error);
         setState('failed');
-        warn((controller.signal.aborted ? d.timeout : d.failed) ?? '');
+        warn(d.failed ?? '');
       } finally {
         window.clearTimeout(slow);
-        window.clearTimeout(giveUp);
+        window.clearTimeout(slower);
       }
     });
 
