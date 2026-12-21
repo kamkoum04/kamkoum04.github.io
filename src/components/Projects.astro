@@ -1,20 +1,25 @@
 ---
 /**
- * Projects: the design work, in a card slider over a full picture, in groups.
+ * Projects: the design work, as a deck of bare screens.
  *
- * Pick a group (All, Dashboards, Phone apps; AI agents is marked Soon). Click a
- * card to put its picture in the background; click it again, or "Open full
- * view", to see the design alone, without the slider; "Back to projects", or
- * Escape, returns. The section is exactly one screen tall on every screen.
+ * The picked design is large in the middle, with no card or frame around it;
+ * the designs before and after it wait in the dark at its sides (on a phone,
+ * above and below it, so the deck fills the tall screen). One glass switch
+ * picks a group (All, Dashboards, Phone apps; AI agents is marked Soon), and
+ * one glass bar under the design holds back, the counter, next and "Open full
+ * view". The full view shows the design alone, with its name and words;
+ * "Back to projects", or Escape, returns. The section is exactly one screen
+ * tall on every screen.
  *
- * Everything is rendered here, in the page: every background, every card, and
- * each app's screens. The script only moves classes and text, so with no
- * script the first design still shows, and the cards are still buttons.
- * Pictures load lazily: nothing until the section is near, and an app's three
- * screens only when its full view opens.
+ * Everything is rendered here, in the page, with the first design picked, so
+ * with no script the deck still shows and the designs are still buttons. The
+ * script only moves classes, a few custom properties and text. Pictures load
+ * lazily: nothing until the section is near.
  *
  * Built products are not here: they are the stops in Experience.
  */
+import { Image } from 'astro:assets';
+import glow from '../assets/experience-glow.png';
 import { designs, groups } from '../designs';
 import { useTranslations } from '../i18n/utils';
 
@@ -36,101 +41,134 @@ const items = designs.map((d) => {
     screenAlts: screens.map((s) => fill(p.screenAlt, { name: d.name, screen: s.toLowerCase() })),
   };
 });
+const n = items.length;
 const first = items[0];
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = (k: number) => String(k).padStart(2, '0');
 const groupButtons = [
-  { id: 'all', label: p.all, count: items.length },
+  { id: 'all', label: p.all, count: n },
   ...groups.map((g) => ({ id: g, label: g === 'dash' ? p.dash : p.app, count: items.filter((i) => i.group === g).length })),
 ];
+
+/* where each design sits in the deck when the page loads: the first one picked */
+const place = (i: number) => {
+  let d = i;
+  if (d > n / 2) d -= n;
+  return Math.max(-2, Math.min(2, d));
+};
+
+const iconPrev = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8H3m0 0 4-4M3 8l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+const iconNext = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10m0 0-4-4m4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
 ---
 
 <section
-  class="pj"
+  class="pj is-dash"
   id="projects"
   aria-labelledby="pj-title"
   data-pj
   data-status={p.status}
   data-status-open={p.statusOpen}
+  data-open-label={p.open}
 >
-  <div class="pj-bgs" aria-hidden="true">
-    {items.map((item, i) => (
-      <img class:list={['pj-bg', { 'is-on': i === 0 }]} data-id={item.id} src={item.img.src} width={item.img.width} height={item.img.height} alt="" loading="lazy" decoding="async" />
-    ))}
+  <div class="pj-glow is-l" aria-hidden="true">
+    <Image src={glow} alt="" widths={[480, 736]} sizes="(max-width: 640px) 300px, 420px" quality={88} loading="lazy" />
   </div>
-  <div class="pj-shade" aria-hidden="true"></div>
+  <div class="pj-glow is-r" aria-hidden="true">
+    <Image src={glow} alt="" widths={[480, 736]} sizes="(max-width: 640px) 300px, 420px" quality={88} loading="lazy" />
+  </div>
 
   <div class="pj-ui">
-    <div class="pj-wrap">
+    <div class="pj-top">
       <h2 class="pj-h2" id="pj-title">{p.heading}</h2>
-      <div class="pj-groups" role="group" aria-label={p.groupsLabel}>
+      <div class="pj-seg" role="group" aria-label={p.groupsLabel} data-seg>
+        <span class="pj-thumb" aria-hidden="true"></span>
         {groupButtons.map((g) => (
-          <button class:list={['pj-group', { 'is-on': g.id === 'all' }]} type="button" data-group={g.id} aria-pressed={g.id === 'all' ? 'true' : 'false'}>
-            {g.label}<span class="pj-gcount">{g.count}</span>
+          <button class:list={['pj-segbtn', { 'is-on': g.id === 'all' }]} type="button" data-group={g.id} aria-pressed={g.id === 'all' ? 'true' : 'false'}>
+            {g.label}<span class="pj-n">{g.count}</span>
           </button>
         ))}
-        <button class="pj-group is-soon" type="button" disabled>{p.ai}<span class="pj-soon">{p.soon}</span></button>
+      </div>
+      <p class="pj-soon">{p.ai}<span class="pj-tag">{p.soon}</span></p>
+    </div>
+
+    <div class="pj-mid">
+      <div class="pj-deck" data-deck>
+        {items.map((item, i) => {
+          const d = place(i);
+          const far = Math.abs(d) > 1;
+          return (
+            <button
+              class:list={['pj-card', `is-${item.group}`, { 'is-on': i === 0, 'is-far': far }]}
+              type="button"
+              style={`--d: ${d}; --s: ${d === 0 ? 1 : 0.8}`}
+              tabindex={far ? '-1' : undefined}
+              aria-pressed={i === 0 ? 'true' : 'false'}
+              aria-label={i === 0 ? `${item.name}, ${p.open}` : item.name}
+              data-id={item.id}
+              data-group={item.group}
+              data-name={item.name}
+              data-kind-line={item.kindLine}
+              data-desc={item.desc}
+              data-meta={item.meta}
+              data-img={item.img.src}
+              data-alt={item.alt}
+            >
+              <span class="pj-view">
+                {item.group === 'app' ? (
+                  <span class="pj-phones">
+                    {item.screens.map((s) => (
+                      <span class="pj-phone"><img src={s.src} width="390" height="844" alt="" loading="lazy" decoding="async" /></span>
+                    ))}
+                  </span>
+                ) : (
+                  <img class="pj-shot" src={item.img.src} width={item.img.width} height={item.img.height} alt="" loading="lazy" decoding="async" />
+                )}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <div class="pj-info">
-        <h3 class="pj-name" data-f="name">{first.name}</h3>
-        <p class="pj-kind" data-f="kindLine">{first.kindLine}</p>
-        <p class="pj-desc" data-f="desc">{first.desc}</p>
-        <p class="pj-tools" data-f="meta">{first.meta}</p>
-        <button class="cta pj-open" type="button" data-open>
+      <div class="pj-bar">
+        <button class="pj-nav" type="button" data-step="-1" aria-label={p.previous}><Fragment set:html={iconPrev} /></button>
+        <span class="pj-count" data-count><b>01</b> / {pad(n)}</span>
+        <button class="pj-nav" type="button" data-step="1" aria-label={p.next}><Fragment set:html={iconNext} /></button>
+        <span class="pj-sep" aria-hidden="true"></span>
+        <button class="pj-open" type="button" data-open>
           {p.open}
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         </button>
-      </div>
-
-      <div class="pj-ctrl">
-        <button class="pj-arrow" type="button" data-step="-1" aria-label={p.previous}><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8H3m0 0 4-4M3 8l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
-        <button class="pj-arrow" type="button" data-step="1" aria-label={p.next}><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10m0 0-4-4m4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
-        <span class="pj-count" data-count>01 / {pad(items.length)}</span>
-        <span class="pj-bar" aria-hidden="true"><i data-bar style={`width: ${(100 / items.length).toFixed(2)}%`}></i></span>
-      </div>
-    </div>
-
-    <div class="pj-rail">
-      <div class="pj-track" data-track>
-        {items.map((item, i) => (
-          <button
-            class:list={['pj-card', `is-${item.group}`, { 'is-active': i === 0 }]}
-            type="button"
-            aria-pressed={i === 0 ? 'true' : 'false'}
-            data-id={item.id}
-            data-group={item.group}
-            data-name={item.name}
-            data-kind-line={item.kindLine}
-            data-desc={item.desc}
-            data-meta={item.meta}
-            data-img={item.img.src}
-            data-alt={item.alt}
-          >
-            <img src={(item.screens[0] ?? item.img).src} alt="" loading="lazy" decoding="async" />
-            <span class="pj-cardtext"><span class="pj-cardname">{item.name}</span><span class="pj-cardkind">{item.kind}</span></span>
-          </button>
-        ))}
       </div>
     </div>
   </div>
 
   <div class="pj-full" data-full>
     <button class="pj-back" type="button" data-back>
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8H3m0 0 4-4M3 8l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <Fragment set:html={iconPrev} />
       {p.back}
     </button>
-    <img class="pj-fullimg" data-fullimg alt="" />
-    {items.filter((item) => item.group === 'app').map((item) => (
-      <div class="pj-screens" data-screens={item.id} hidden>
-        {item.screens.map((s, k) => (
-          <div class="pj-screen"><img src={s.src} alt={item.screenAlts[k]} width="390" height="844" loading="lazy" decoding="async" /></div>
-        ))}
+    <div class="pj-fstage">
+      <div class="pj-fview">
+        <span class="pj-view">
+          <img class="pj-shot" data-fullimg alt="" />
+          {items.filter((item) => item.group === 'app').map((item) => (
+            <span class="pj-phones" data-screens={item.id} hidden>
+              {item.screens.map((s, k) => (
+                <span class="pj-phone"><img src={s.src} width="390" height="844" alt={item.screenAlts[k]} loading="lazy" decoding="async" /></span>
+              ))}
+            </span>
+          ))}
+        </span>
       </div>
-    ))}
+    </div>
     <div class="pj-cap">
-      <h3 class="pj-name" data-f="name">{first.name}</h3>
-      <p class="pj-kind" data-f="kindLine">{first.kindLine}</p>
-      <p class="pj-desc" data-f="desc">{first.desc}</p>
+      <div>
+        <h3 class="pj-name" data-f="name">{first.name}</h3>
+        <p class="pj-kind" data-f="kindLine">{first.kindLine}</p>
+      </div>
+      <div>
+        <p class="pj-desc" data-f="desc">{first.desc}</p>
+        <p class="pj-meta" data-f="meta">{first.meta}</p>
+      </div>
     </div>
   </div>
 
@@ -138,21 +176,21 @@ const groupButtons = [
 </section>
 
 <script>
-  /* The slider's state is three values: the group, the active design in that
+  /* The deck's state is three values: the group, the picked design in that
      group, and whether the full view is open. Every click changes one of them
      and render() puts the page in step. */
   for (const root of document.querySelectorAll<HTMLElement>('[data-pj]')) {
     const cards = [...root.querySelectorAll<HTMLButtonElement>('.pj-card')];
-    const bgs = [...root.querySelectorAll<HTMLImageElement>('.pj-bg')];
-    const groupButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-group]')].filter((b) => !b.classList.contains('pj-card'));
-    const track = root.querySelector<HTMLElement>('[data-track]')!;
-    const rail = track.parentElement!;
+    const seg = root.querySelector<HTMLElement>('[data-seg]')!;
+    const groupButtons = [...seg.querySelectorAll<HTMLButtonElement>('[data-group]')];
     const fullImg = root.querySelector<HTMLImageElement>('[data-fullimg]')!;
     const screenSets = [...root.querySelectorAll<HTMLElement>('[data-screens]')];
+    const fullView = root.querySelector<HTMLElement>('.pj-fview')!;
     const openButton = root.querySelector<HTMLButtonElement>('[data-open]')!;
     const backButton = root.querySelector<HTMLButtonElement>('[data-back]')!;
+    const count = root.querySelector<HTMLElement>('[data-count]')!;
     const live = root.querySelector<HTMLElement>('[data-live]')!;
-    const stacked = window.matchMedia('(max-width: 900px)');
+    const openLabel = root.dataset.openLabel!;
 
     let group = 'all';
     let active = 0;
@@ -163,6 +201,15 @@ const groupButtons = [
     const fill = (text: string, values: Record<string, string>) =>
       text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
 
+    /* the light behind the picked group follows its button, whatever the
+       language makes the buttons' widths */
+    function placeThumb() {
+      const on = groupButtons.find((b) => b.dataset.group === group)!;
+      seg.style.setProperty('--tx', `${on.offsetLeft}px`);
+      seg.style.setProperty('--tw', `${on.offsetWidth}px`);
+      seg.classList.add('has-thumb');
+    }
+
     function render(announce = true) {
       const list = visible();
       const n = list.length;
@@ -172,40 +219,52 @@ const groupButtons = [
 
       root.classList.toggle('is-open', open);
       root.classList.toggle('is-app', isApp);
+      root.classList.toggle('is-dash', !isApp);
 
       for (const b of groupButtons) {
         const on = b.dataset.group === group;
         b.classList.toggle('is-on', on);
         b.setAttribute('aria-pressed', String(on));
       }
-      for (const c of cards) {
-        c.hidden = !list.includes(c);
-        const on = c === cur;
-        c.classList.toggle('is-active', on);
-        c.setAttribute('aria-pressed', String(on));
-      }
-      for (const bg of bgs) bg.classList.toggle('is-on', bg.dataset.id === cur.dataset.id);
+      placeThumb();
 
+      for (const c of cards) {
+        const i = list.indexOf(c);
+        c.hidden = i < 0;
+        if (i < 0) {
+          c.classList.remove('is-on', 'is-far');
+          continue;
+        }
+        let d = i - active;
+        if (d > n / 2) d -= n;
+        if (d < -n / 2) d += n;
+        const far = Math.abs(d) > 1;
+        c.style.setProperty('--d', String(Math.max(-2, Math.min(2, d))));
+        c.style.setProperty('--s', d === 0 ? '1' : '0.8');
+        c.classList.toggle('is-on', d === 0);
+        c.classList.toggle('is-far', far);
+        c.tabIndex = far ? -1 : 0;
+        c.setAttribute('aria-pressed', String(d === 0));
+        c.setAttribute('aria-label', d === 0 ? `${c.dataset.name}, ${openLabel}` : c.dataset.name!);
+      }
+
+      count.innerHTML = `<b>${pad(active + 1)}</b> / ${pad(n)}`;
       for (const el of root.querySelectorAll<HTMLElement>('[data-f]')) {
         const key = el.dataset.f as 'name' | 'kindLine' | 'desc' | 'meta';
         el.textContent = cur.dataset[key] ?? '';
       }
-      root.querySelector('[data-count]')!.textContent = `${pad(active + 1)} / ${pad(n)}`;
-      root.querySelector<HTMLElement>('[data-bar]')!.style.width = `${(((active + 1) / n) * 100).toFixed(2)}%`;
-
-      if (stacked.matches) {
-        track.style.transform = '';
-        if (announce) rail.scrollTo({ left: cur.offsetLeft - rail.offsetLeft - 20, behavior: 'smooth' });
-      } else {
-        track.style.transform = `translateX(calc(${-active} * (var(--ch) * 0.725 + 20px)))`;
-      }
 
       /* the full view only loads what it shows */
-      if (open && !isApp) {
+      if (open && !isApp && fullImg.getAttribute('src') !== cur.dataset.img) {
         fullImg.src = cur.dataset.img!;
         fullImg.alt = cur.dataset.alt!;
+        fullView.scrollLeft = 0;
       }
-      for (const set of screenSets) set.hidden = !(open && set.dataset.screens === cur.dataset.id);
+      for (const set of screenSets) {
+        const show = open && set.dataset.screens === cur.dataset.id;
+        if (show && set.hidden) set.scrollLeft = 0;
+        set.hidden = !show;
+      }
 
       if (announce) {
         live.textContent = open
@@ -227,19 +286,20 @@ const groupButtons = [
 
     for (const b of groupButtons) {
       b.addEventListener('click', () => {
+        if (b.dataset.group === group) return;
         group = b.dataset.group!;
         active = 0;
         open = false;
         render();
       });
     }
-    cards.forEach((c) =>
+    for (const c of cards) {
       c.addEventListener('click', () => {
         const i = visible().indexOf(c);
         if (i === active) setOpen(true);
         else go(i);
-      }),
-    );
+      });
+    }
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-step]')) {
       b.addEventListener('click', () => go(active + Number(b.dataset.step)));
     }
@@ -248,18 +308,21 @@ const groupButtons = [
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && open) setOpen(false);
     });
-    stacked.addEventListener('change', () => render(false));
+    new ResizeObserver(placeThumb).observe(seg);
+    document.fonts?.ready.then(placeThumb);
 
     render(false);
   }
 </script>
 
 <style>
+  /* The section is one screen tall. On a computer, the design's width (--cw)
+     comes from what is left of the screen's height once the padding, the
+     heading, the gaps and the bar have theirs, so the design, and the bar
+     right under it, always fit; --head is the heading row's height. */
   .pj {
-    --ch: clamp(250px, 40cqh, 420px);
-    --pt: clamp(40px, 12cqh, 120px);
-    --pb: clamp(32px, 7cqh, 72px);
-    --cg: clamp(24px, 5cqh, 40px);
+    --glass-line: rgb(var(--frost-ch) / 0.14);
+    --glass-bg: rgb(10 28 58 / 0.42);
     position: relative;
     block-size: 100vh;
     block-size: 100svh;
@@ -270,415 +333,406 @@ const groupButtons = [
     color: #eef4f8;
   }
 
+  /* the sizes live on the section's children: a container query cannot
+     restyle the container itself */
+  .pj-ui,
+  .pj-full {
+    --pt: clamp(28px, 6cqh, 56px);
+    --pb: clamp(22px, 5cqh, 44px);
+    --px: clamp(20px, 5cqw, 64px);
+    --gap-top: clamp(16px, 3cqh, 28px);
+    --gap-bar: clamp(20px, 3.5cqh, 32px);
+    --head: 54px;
+    --cw: min(1000px, 64cqw, calc((100cqh - var(--pt) - var(--pb) - var(--head) - var(--gap-top) - var(--gap-bar) - 52px) * 1.6));
+    --step: calc(var(--cw) * 0.9 + 28px);
+  }
+
   .pj button {
     font-family: inherit;
     color: #eef4f8;
     cursor: pointer;
   }
 
-  .pj-bgs {
+  /* the lit sphere from Experience, once on each side, fading out on all four
+     sides */
+  .pj-glow {
+    --fade-x: linear-gradient(to right, transparent 0, #000 22%, #000 78%, transparent 100%);
+    --fade-y: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%);
     position: absolute;
-    inset: 0;
+    inset-block-start: -6%;
+    block-size: 112%;
+    aspect-ratio: 736 / 1408;
+    opacity: 0.6;
+    pointer-events: none;
+    -webkit-mask-image: var(--fade-x), var(--fade-y);
+    -webkit-mask-composite: source-in;
+    mask-image: var(--fade-x), var(--fade-y);
+    mask-composite: intersect;
   }
 
-  .pj-bg {
-    position: absolute;
-    inset: 0;
+  .pj-glow.is-l {
+    inset-inline-start: max(-170px, calc(50% - 810px));
+    transform: scaleX(-1);
+  }
+
+  .pj-glow.is-r {
+    inset-inline-end: max(-170px, calc(50% - 810px));
+  }
+
+  .pj-glow img {
+    display: block;
     inline-size: 100%;
-    block-size: 100%;
     max-inline-size: none;
-    object-fit: cover;
-    object-position: center top;
-    opacity: 0;
-    transform: scale(1.04);
-    transition:
-      opacity 0.7s ease,
-      transform 1.4s cubic-bezier(0.22, 1, 0.36, 1),
-      filter 0.45s ease;
-  }
-
-  .pj-bg.is-on {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  .pj-shade {
-    position: absolute;
-    inset: 0;
-    transition: opacity 0.45s ease;
-    background:
-      linear-gradient(90deg, rgb(2 8 28 / 0.97) 0%, rgb(2 8 28 / 0.93) 36%, rgb(2 8 28 / 0.74) 60%, rgb(2 8 28 / 0.62) 100%),
-      linear-gradient(0deg, rgb(2 8 28 / 0.75) 0%, rgb(2 8 28 / 0) 30%);
+    block-size: 100%;
   }
 
   .pj-ui {
-    position: absolute;
-    inset: 0;
-    transition:
-      opacity 0.45s ease,
-      visibility 0.45s;
-  }
-
-  .pj-wrap {
     position: relative;
+    z-index: 1;
     block-size: 100%;
-    max-inline-size: 1152px;
-    margin-inline: auto;
-    padding: var(--pt) clamp(20px, 5cqw, 64px) var(--pb);
     display: flex;
     flex-direction: column;
+    padding-block: var(--pt) var(--pb);
+    transition:
+      opacity 0.4s ease,
+      visibility 0.4s;
+  }
+
+  /* the heading row: the title, one glass switch, and AI agents as quiet text */
+  .pj-top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    inline-size: 100%;
+    max-inline-size: 1152px;
+    min-block-size: var(--head);
+    margin-inline: auto;
+    padding-inline: var(--px);
   }
 
   .pj-h2 {
+    margin-inline-end: auto;
     color: #eef4f8;
     font-size: 48px;
     line-height: 1.1;
   }
 
-  .pj-groups {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-block-start: clamp(18px, 3.5cqh, 28px);
+  .pj-seg {
+    position: relative;
+    display: inline-flex;
+    block-size: 48px;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--glass-line);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 16px 40px -18px rgb(0 0 0 / 0.7);
   }
 
-  .pj-group {
+  .pj-thumb {
+    position: absolute;
+    inset-block: 4px;
+    inset-inline-start: 0;
+    inline-size: var(--tw, 0);
+    border-radius: var(--radius-pill);
+    background: rgb(var(--frost-ch) / 0.15);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+    opacity: 0;
+    transform: translateX(var(--tx, 0));
+  }
+
+  .pj-seg.has-thumb .pj-thumb {
+    opacity: 1;
+    transition:
+      transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+      inline-size 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pj .pj-segbtn {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    block-size: 40px;
-    padding: 0 14px 0 16px;
+    block-size: 38px;
+    padding: 0 18px;
+    border: 0;
     border-radius: var(--radius-pill);
-    border: 1px solid rgb(var(--frost-ch) / 0.22);
-    background: rgb(5 18 44 / 0.78);
+    background: none;
     font-size: 14px;
     font-weight: 600;
-    transition:
-      background-color 0.25s ease,
-      border-color 0.25s ease,
-      color 0.25s ease;
-  }
-
-  .pj .pj-group {
+    white-space: nowrap;
     color: #cfdde8;
+    transition:
+      color 0.25s ease,
+      background-color 0.25s ease;
   }
 
-  .pj .pj-group:hover {
-    border-color: rgb(var(--frost-ch) / 0.5);
+  .pj .pj-segbtn:hover,
+  .pj .pj-segbtn.is-on {
     color: var(--ink);
   }
 
-  .pj .pj-group.is-on,
-  .pj .pj-group.is-on:hover {
-    background: #eef4f8;
-    border-color: #eef4f8;
-    color: var(--void);
+  /* with no script, the picked group carries its own light */
+  .pj-seg:not(.has-thumb) .pj-segbtn.is-on {
+    background: rgb(var(--frost-ch) / 0.15);
   }
 
-  .pj-gcount {
-    display: inline-grid;
-    place-items: center;
-    min-inline-size: 22px;
-    block-size: 20px;
-    padding-inline: 6px;
-    border-radius: var(--radius-pill);
-    background: rgb(var(--frost-ch) / 0.12);
-    font-size: 11.5px;
-    font-weight: 700;
+  .pj-n {
+    font-size: 12px;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+    transition: color 0.25s ease;
+  }
+
+  .pj-segbtn.is-on .pj-n {
     color: #cfdde8;
-    transition:
-      background-color 0.25s ease,
-      color 0.25s ease;
-  }
-
-  .pj-group.is-on .pj-gcount {
-    background: rgb(2 8 28 / 0.1);
-    color: var(--void);
-  }
-
-  .pj .pj-group.is-soon {
-    border-style: dashed;
-    cursor: default;
-    color: #a9c0d2;
-    background: transparent;
-  }
-
-  .pj .pj-group.is-soon:hover {
-    border-color: rgb(var(--frost-ch) / 0.22);
-    color: #a9c0d2;
   }
 
   .pj-soon {
-    display: inline-grid;
-    place-items: center;
-    block-size: 20px;
-    padding-inline: 8px;
-    border-radius: var(--radius-pill);
-    background: rgb(var(--ring-ch) / 0.14);
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--ring);
-  }
-
-  .pj-info {
-    margin-block-start: auto;
-    max-inline-size: 448px;
-  }
-
-  .pj-name {
-    color: #eef4f8;
-    font-size: clamp(40px, 7cqh, 60px);
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.03em;
-  }
-
-  .pj-kind {
-    margin-block-start: 12px;
-    color: #a9c0d2;
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 1.6;
-  }
-
-  .pj-desc {
-    margin-block-start: 16px;
-    min-block-size: 3.4em;
-    color: #cfdde8;
-    font-size: 18px;
-    line-height: 1.7;
-  }
-
-  .pj-tools {
-    margin-block-start: 6px;
-    min-block-size: 1.6em;
-    color: #a9c0d2;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.6;
-  }
-
-  .pj-open {
-    margin-block-start: clamp(16px, 3.2cqh, 26px);
-    min-block-size: 48px;
-    padding: 0 24px;
-    font-size: 15px;
-  }
-
-  .pj-ctrl {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    margin-block-start: var(--cg);
-  }
-
-  .pj-arrow {
-    display: grid;
-    place-items: center;
-    inline-size: 44px;
-    block-size: 44px;
-    padding: 0;
-    border-radius: var(--radius-pill);
-    border: 1px solid rgb(var(--frost-ch) / 0.4);
-    background: rgb(5 18 44 / 0.7);
-  }
-
-  .pj-arrow:hover {
-    border-color: rgb(var(--frost-ch) / 0.8);
-  }
-
-  .pj-count {
-    margin-inline-start: 8px;
-    color: #cfdde8;
+    gap: 8px;
+    color: var(--ink-muted);
     font-size: 14px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    white-space: nowrap;
   }
 
-  .pj-bar {
-    position: relative;
-    inline-size: 120px;
-    block-size: 2px;
-    background: rgb(var(--frost-ch) / 0.2);
+  .pj-tag {
+    color: var(--ring);
+    font-size: 12px;
+    font-weight: 700;
   }
 
-  .pj-bar i {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    background: var(--ring);
-    transition: width 0.5s ease;
-  }
-
-  /* the cards start in the right half of the screen, bottom-aligned with the controls */
-  .pj-rail {
-    position: absolute;
-    inset-block-end: calc(var(--pb) + 36px + var(--cg));
-    inset-inline: max(calc(50% - 24px), calc(clamp(20px, 5cqw, 64px) + 488px)) 0;
-    block-size: calc(var(--ch) + 10px);
-    overflow: hidden;
-  }
-
-  .pj-track {
+  /* the deck, and the bar right under the picked design */
+  .pj-mid {
+    flex: 1 1 0;
+    min-block-size: 0;
     display: flex;
-    gap: 20px;
-    padding: 5px;
-    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-block-start: var(--gap-top);
+  }
+
+  .pj-deck {
+    position: relative;
+    flex: none;
+    inline-size: 100%;
+    block-size: calc(var(--cw) / 1.6);
   }
 
   .pj-card {
-    position: relative;
-    flex: none;
-    inline-size: calc(var(--ch) * 0.725);
-    block-size: var(--ch);
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    inline-size: var(--cw);
+    margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 18px;
-    overflow: hidden;
-    background: var(--deep);
-    text-align: start;
-    opacity: 0.72;
+    border-radius: 20px;
+    background: none;
+    transform: translate(-50%, -50%) translateX(calc(var(--d) * var(--step))) scale(var(--s));
     transition:
-      opacity 0.3s ease,
-      box-shadow 0.3s ease;
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.45s ease,
+      filter 0.45s ease;
   }
 
   .pj-card[hidden] {
     display: none;
   }
 
-  .pj-card img {
-    position: absolute;
-    inset: 0;
+  .pj-card.is-far {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .pj-card:not(.is-on) {
+    z-index: 1;
+    filter: brightness(0.3) saturate(0.7);
+  }
+
+  .pj-card.is-on {
+    z-index: 2;
+  }
+
+  .pj-card:not(.is-on):hover {
+    filter: brightness(0.55) saturate(0.8);
+  }
+
+  .pj-card:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 8px;
+  }
+
+  /* a design is a bare screen: the picture with round corners, no frame */
+  .pj-view {
+    position: relative;
+    display: block;
     inline-size: 100%;
-    block-size: 100%;
-    max-inline-size: none;
-    object-fit: cover;
-    object-position: center top;
+    aspect-ratio: 16 / 10;
   }
 
-  .pj-card.is-dash img {
-    object-position: 9% 0;
-  }
-
-  .pj-card::after {
-    content: '';
+  .pj-shot {
     position: absolute;
     inset: 0;
-    background: linear-gradient(0deg, rgb(2 8 28 / 0.95) 0%, rgb(2 8 28 / 0.45) 40%, rgb(2 8 28 / 0) 64%);
+    display: block;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: left top;
+    border-radius: 18px;
+    box-shadow: 0 46px 90px -30px rgb(0 0 0 / 0.85);
   }
 
-  .pj-card:hover,
-  .pj-card.is-active {
-    opacity: 1;
+  .pj-shot:not([src]) {
+    display: none;
   }
 
-  .pj-card.is-active {
-    box-shadow: 0 0 0 2px rgb(var(--frost-ch) / 0.9);
+  .pj-phones {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5%;
+    padding-block: 2.5%;
   }
 
-  .pj-card:focus-visible,
-  .pj-arrow:focus-visible,
-  .pj-back:focus-visible,
+  .pj-phones[hidden] {
+    display: none;
+  }
+
+  .pj-phone {
+    flex: none;
+    block-size: 100%;
+    aspect-ratio: 390 / 844;
+    border-radius: 14% / 6.5%;
+    overflow: hidden;
+    background: var(--deep);
+    box-shadow: 0 32px 60px -18px rgb(0 0 0 / 0.8);
+  }
+
+  .pj-phone img {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .pj-bar {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    block-size: 52px;
+    margin-block-start: var(--gap-bar);
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--glass-line);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 16px 40px -18px rgb(0 0 0 / 0.7);
+  }
+
+  .pj-nav {
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: 42px;
+    block-size: 42px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    transition: background-color 0.2s ease;
+  }
+
+  .pj-nav:hover {
+    background: rgb(var(--frost-ch) / 0.1);
+  }
+
+  .pj-count {
+    min-inline-size: 70px;
+    text-align: center;
+    color: var(--ink-muted);
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .pj-count :global(b) {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .pj-sep {
+    flex: none;
+    inline-size: 1px;
+    block-size: 22px;
+    margin-inline: 6px;
+    background: rgb(var(--frost-ch) / 0.16);
+  }
+
+  .pj .pj-open {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    block-size: 42px;
+    padding: 0 18px 0 20px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: rgb(var(--frost-ch) / 0.13);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.2s ease;
+  }
+
+  .pj .pj-open:hover {
+    background: rgb(var(--frost-ch) / 0.22);
+  }
+
+  .pj-segbtn:focus-visible,
+  .pj-nav:focus-visible,
   .pj-open:focus-visible,
-  .pj-group:focus-visible {
+  .pj-back:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
   }
 
-  .pj-cardtext {
-    position: absolute;
-    inset-inline: 18px;
-    inset-block-end: 18px;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .pj-cardname {
-    color: #eef4f8;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-
-  .pj-cardkind {
-    color: #a9c0d2;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.5;
-  }
-
-  /* the full view: back on top, the design in the middle, its caption below,
-     all over a blurred copy of the picture */
+  /* the full view: back on top, the design alone in the middle, its name and
+     words below */
   .pj-full {
     position: absolute;
     inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(14px, 2.6cqh, 22px);
+    padding: clamp(20px, 4cqh, 36px) max(var(--px), calc(50% - 576px));
     opacity: 0;
     visibility: hidden;
     transition:
-      opacity 0.45s ease,
-      visibility 0.45s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 24px;
-    padding: 32px max(48px, calc(50% - 512px)) 40px;
-    background: rgb(2 8 28 / 0.5);
-  }
-
-  .pj.is-open .pj-bg.is-on {
-    filter: blur(40px) brightness(0.5) saturate(1.2);
-    transform: scale(1.15);
-  }
-
-  .pj-fullimg {
-    flex: none;
-    inline-size: auto;
-    block-size: auto;
-    max-block-size: calc(100% - 172px);
-    max-inline-size: calc(100cqw - 96px);
-    min-block-size: 0;
-    border-radius: 16px;
-    box-shadow:
-      0 30px 80px rgb(0 0 0 / 0.5),
-      0 0 0 1px rgb(255 255 255 / 0.14);
-  }
-
-  .pj-fullimg:not([src]) {
-    display: none;
-  }
-
-  .pj.is-app .pj-fullimg {
-    display: none;
-  }
-
-  .pj-screens:not([hidden]) {
-    display: flex;
-    flex: none;
-    justify-content: center;
-    gap: 32px;
-    block-size: calc(100% - 172px);
-  }
-
-  .pj-screen {
-    flex: none;
-    block-size: 100%;
-    aspect-ratio: 390 / 844;
-    border-radius: 30px;
-    overflow: hidden;
-    background: #fff;
-    box-shadow:
-      0 30px 70px rgb(0 0 0 / 0.45),
-      0 0 0 1px rgb(255 255 255 / 0.16);
-  }
-
-  .pj-screen img {
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
+      opacity 0.4s ease,
+      visibility 0.4s;
   }
 
   .pj.is-open .pj-full {
@@ -686,267 +740,331 @@ const groupButtons = [
     visibility: visible;
   }
 
-  .pj.is-open .pj-ui,
-  .pj.is-open .pj-shade {
+  .pj.is-open .pj-ui {
     opacity: 0;
     visibility: hidden;
   }
 
   .pj-back {
-    align-self: flex-start;
     flex: none;
+    align-self: flex-start;
     display: inline-flex;
     align-items: center;
     gap: 10px;
     block-size: 44px;
     padding: 0 20px 0 16px;
     border-radius: var(--radius-pill);
-    border: 1px solid rgb(var(--frost-ch) / 0.5);
-    background: rgb(2 8 28 / 0.75);
+    border: 1px solid var(--glass-line);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
     font-size: 15px;
     font-weight: 600;
+    transition: background-color 0.2s ease;
+  }
+
+  .pj-back:hover {
+    background: rgb(20 44 80 / 0.6);
+  }
+
+  .pj-fstage {
+    flex: 1 1 0;
+    min-block-size: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+
+  .pj-fview {
+    inline-size: min(100cqw, calc(100cqh * 1.6));
+  }
+
+  .pj-fview .pj-shot {
+    border-radius: 20px;
+  }
+
+  .pj-fview .pj-phones {
+    padding-block: 0 2%;
   }
 
   .pj-cap {
-    inline-size: 100%;
     flex: none;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
     column-gap: 48px;
     align-items: end;
   }
 
-  .pj-cap .pj-name {
-    grid-column: 1;
-    font-size: 32px;
+  .pj-name {
+    color: var(--ink);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
   }
 
-  .pj-cap .pj-kind {
-    grid-column: 1;
+  .pj-kind {
+    margin-block-start: 4px;
+    color: var(--ink-muted);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.6;
   }
 
-  .pj-cap .pj-desc {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    margin: 0;
-    min-block-size: 0;
+  .pj-desc {
+    color: #cfdde8;
     font-size: 17px;
+    line-height: 1.65;
+  }
+
+  .pj-meta {
+    margin-block-start: 4px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pj-bg,
-    .pj-shade,
-    .pj-ui,
-    .pj-track,
     .pj-card,
-    .pj-bar i,
+    .pj-ui,
     .pj-full,
-    .pj-group,
-    .pj-gcount {
+    .pj-seg.has-thumb .pj-thumb,
+    .pj-segbtn,
+    .pj-n {
       transition: none;
-    }
-
-    .pj-bg {
-      transform: none;
     }
   }
 
-  /* Stacked: the picture on top, then the words, the cards and the controls */
-  @container pj (max-width: 900px) {
-    .pj-bgs {
-      inset-block-end: auto;
-      block-size: 56%;
+  /* Narrower screens: the title and "AI agents" on one row, the switch under
+     them */
+  @container pj (max-width: 1000px) {
+    .pj-ui,
+    .pj-full {
+      --head: 108px;
+      --cw: min(1000px, 80cqw, calc((100cqh - var(--pt) - var(--pb) - var(--head) - var(--gap-top) - var(--gap-bar) - 52px) * 1.6));
     }
 
-    .pj-shade {
-      background: linear-gradient(180deg, rgb(2 8 28 / 0.82) 0%, rgb(2 8 28 / 0.5) 20%, rgb(2 8 28 / 0.8) 40%, var(--void) 56%);
-    }
-
-    .pj-ui {
-      display: flex;
-      flex-direction: column;
-      padding: clamp(28px, 7cqh, 64px) 0 clamp(20px, 4cqh, 40px);
-    }
-
-    .pj-wrap {
-      display: contents;
+    .pj-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 16px;
     }
 
     .pj-h2 {
-      order: 1;
-      padding-inline: 20px;
-      font-size: 32px;
+      font-size: 40px;
     }
 
-    .pj-groups {
-      order: 2;
-      flex-wrap: nowrap;
-      margin-block-start: clamp(14px, 2.4cqh, 20px);
-      padding-inline: 20px;
-      overflow-x: auto;
-      scrollbar-width: none;
+    .pj-seg {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: start;
     }
 
-    .pj-groups::-webkit-scrollbar {
-      display: none;
+    .pj-soon {
+      grid-column: 2;
+      grid-row: 1;
     }
 
-    .pj-group {
-      flex: none;
+    .pj-cap {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      column-gap: 32px;
     }
+  }
 
-    .pj-info {
-      order: 3;
-      margin-block-start: auto;
-      padding-inline: 20px;
-      max-inline-size: 560px;
-    }
-
-    .pj-name {
-      font-size: clamp(32px, 5cqh, 44px);
-    }
-
-    .pj-desc {
-      margin-block-start: 12px;
-      font-size: 16px;
-    }
-
-    .pj-open {
-      margin-block-start: clamp(14px, 2.5cqh, 22px);
-    }
-
-    .pj-rail {
-      order: 4;
-      position: relative;
-      inset: auto;
-      block-size: auto;
-      margin-block-start: clamp(16px, 3cqh, 32px);
-      padding-inline: 20px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scrollbar-width: none;
-    }
-
-    .pj-rail::-webkit-scrollbar {
-      display: none;
-    }
-
-    .pj-track {
-      transform: none !important;
-      inline-size: max-content;
-      gap: 12px;
-      padding: 4px 0;
-    }
-
-    .pj-card {
-      inline-size: max(136px, calc(var(--ch) * 0.75));
-      border-radius: 14px;
-      scroll-snap-align: start;
-      scroll-margin-inline-start: 20px;
-    }
-
-    .pj-cardtext {
-      inset-inline: 14px;
-      inset-block-end: 14px;
-    }
-
-    .pj-cardname {
-      font-size: 16px;
-    }
-
-    .pj-ctrl {
-      order: 5;
-      margin-block-start: clamp(14px, 2.5cqh, 24px);
-      padding-inline: 20px;
-    }
-
-    .pj.is-open .pj-ui {
-      display: none;
-    }
-
-    .pj.is-open .pj-bgs {
-      block-size: 100%;
-    }
-
+  /* Phones and tall tablets: the deck moves up and down, so the designs before
+     and after wait above and below the picked one and fill the tall screen.
+     There is no up-and-down swipe, so the page still scrolls with a finger. */
+  @container pj (max-width: 640px) or ((max-width: 1000px) and (orientation: portrait)) {
+    .pj-ui,
     .pj-full {
-      padding: clamp(20px, 4cqh, 40px) 0 clamp(20px, 4cqh, 36px);
-      gap: clamp(14px, 2.5cqh, 24px);
-      align-items: stretch;
+      --cw: min(560px, calc(100cqw - 2 * var(--px)), calc((100cqh - var(--pt) - var(--pb) - var(--head) - 88px) * 1.6));
+      --vstep: calc(var(--cw) / 1.6 * 0.9 + 16px);
     }
 
-    .pj-back {
-      margin-inline-start: 20px;
+    .pj-mid {
+      justify-content: flex-start;
+      padding-block-start: 12px;
     }
 
-    .pj-fullimg {
-      inline-size: 100%;
-      block-size: auto;
-      max-inline-size: none;
-      max-block-size: none;
-      margin-block-start: auto;
-      border-radius: 0;
-      box-shadow: none;
-    }
-
-    .pj:not(.is-app) .pj-cap {
-      margin-block-end: auto;
-    }
-
-    .pj-screens:not([hidden]) {
+    .pj-deck {
       flex: 1 1 0;
       min-block-size: 0;
       block-size: auto;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 87%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 87%, transparent 100%);
+    }
+
+    .pj-card {
+      border-radius: 14px;
+      transform: translate(-50%, -50%) translateY(calc(var(--d) * var(--vstep))) scale(var(--s));
+    }
+
+    .pj-bar {
+      margin-block-start: 24px;
+    }
+
+    .pj-nav :global(svg) {
+      transform: rotate(90deg);
+    }
+  }
+
+  /* Phones: smaller type and padding, and a full view made for a tall screen */
+  @container pj (max-width: 640px) {
+    .pj-ui,
+    .pj-full {
+      --pt: 28px;
+      --pb: 20px;
+      --px: 20px;
+      --head: 97px;
+    }
+
+    .pj-glow {
+      inset-block: auto 10%;
+      block-size: 574px;
+    }
+
+    .pj-glow.is-l {
+      inset-inline-start: -190px;
+    }
+
+    .pj-glow.is-r {
+      inset-inline-end: -190px;
+    }
+
+    .pj-h2 {
+      font-size: 32px;
+    }
+
+    .pj-seg {
+      justify-self: stretch;
+      block-size: 46px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .pj-seg::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* the French names are long: the buttons share the width and keep the
+       counts */
+    .pj .pj-segbtn {
+      flex: 1 0 auto;
+      gap: 4px;
+      padding: 0 6px;
+      block-size: 36px;
+      font-size: 13px;
+    }
+
+    .pj-n {
+      font-size: 11px;
+    }
+
+    .pj-shot {
+      border-radius: 12px;
+      box-shadow: 0 30px 60px -22px rgb(0 0 0 / 0.85);
+    }
+
+    .pj-count {
+      min-inline-size: 62px;
+    }
+
+    .pj-sep {
+      margin-inline: 4px;
+    }
+
+    .pj .pj-open {
+      gap: 8px;
+      padding: 0 14px 0 16px;
+    }
+
+    /* the full view: a dashboard is shown large, and you swipe sideways to
+       see all of it; an app's screens sit side by side, one in the middle */
+    .pj-full {
+      padding: 20px;
+    }
+
+    .pj-fstage {
+      display: flex;
+      align-items: center;
+    }
+
+    .pj-fview {
+      inline-size: 100%;
+    }
+
+    .pj-fview .pj-shot {
+      border-radius: 12px;
+    }
+
+    .pj.is-dash .pj-fstage {
+      margin-inline: -20px;
+    }
+
+    .pj.is-dash .pj-fview {
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 0 20px 26px;
+    }
+
+    .pj.is-dash .pj-fview::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pj.is-dash .pj-fview .pj-view {
+      inline-size: calc(min(100cqh - 26px, 470px) * 1.6);
+    }
+
+    .pj.is-app .pj-fview {
+      block-size: 100%;
+    }
+
+    .pj.is-app .pj-fview .pj-view {
+      block-size: 100%;
+      aspect-ratio: auto;
+    }
+
+    .pj.is-app .pj-fview .pj-phones {
       justify-content: flex-start;
-      gap: 12px;
-      padding-inline: 20px;
+      gap: 14px;
+      padding: 0 max(0px, calc((100cqw - (100cqh - 18px) * 0.4621) / 2)) 18px;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
       scrollbar-width: none;
     }
 
-    .pj-screens::-webkit-scrollbar {
+    .pj.is-app .pj-fview .pj-phones::-webkit-scrollbar {
       display: none;
     }
 
-    .pj-screen {
-      inline-size: auto;
-      border-radius: 26px;
-      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
-      scroll-snap-align: start;
-      scroll-margin-inline-start: 20px;
+    .pj.is-app .pj-fview .pj-phone {
+      block-size: calc(100cqh - 18px);
+      scroll-snap-align: center;
     }
 
     .pj-cap {
       display: block;
-      inline-size: auto;
-      padding-inline: 20px;
     }
 
-    .pj-cap .pj-name {
-      font-size: 28px;
+    .pj-name {
+      font-size: 26px;
     }
 
-    .pj-cap .pj-desc {
+    .pj-desc {
       margin-block-start: 8px;
-      font-size: 16px;
+      font-size: 15px;
     }
-  }
 
-  @container pj (max-width: 900px) and (max-height: 720px) {
-    .pj-tools {
-      display: none;
-    }
-  }
-
-  @container pj (max-width: 900px) {
-    .pj {
-      --ch: clamp(170px, 22cqh, 260px);
+    .pj-meta {
+      margin-block-start: 2px;
     }
   }
 
   @media (max-width: 900px) {
     .pj {
-      --ch: clamp(170px, 22svh, 260px);
       min-block-size: 640px;
     }
   }

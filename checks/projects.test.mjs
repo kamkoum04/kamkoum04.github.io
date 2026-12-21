@@ -1,13 +1,13 @@
 /**
- * The Projects slider: its data and the markup it ships with.
+ * The Projects deck: its data and the markup it ships with.
  *
  * 1. Every design in src/designs.ts has its words in every language, and an
  *    app has exactly three screen names to match its three screens.
- * 2. The built page carries one card and one background per design, in the
- *    same order, so the slider's script never has to invent anything, and the
- *    first design is the one shown before any script runs.
- * 3. The group counts on the buttons match the cards, and the AI agents group
- *    is shown as disabled until it holds something.
+ * 2. The built page carries one design in the deck per design, in the same
+ *    order, so the deck's script never has to invent anything, and the first
+ *    design is the one picked before any script runs.
+ * 3. The group counts on the switch match the designs, and AI agents is shown
+ *    as "Soon", as words and not as a button, until it holds something.
  *
  * Run `npm run build` first: part 2 and 3 read dist/.
  */
@@ -58,33 +58,29 @@ for (const page of ['dist/index.html', 'dist/fr/index.html']) {
   const html = readFileSync(page, 'utf8');
   const section = html.slice(html.indexOf('id="projects"'), html.indexOf('</section>', html.indexOf('id="projects"')));
 
-  test(`${page}: one card and one background per design, in order`, () => {
+  test(`${page}: one design in the deck per design, in order`, () => {
     const cards = [...section.matchAll(/class="pj-card[^"]*"[^>]*data-id="([a-z]+)"/g)].map((m) => m[1]);
-    const bgs = [...section.matchAll(/class="pj-bg[^"]*"[^>]*data-id="([a-z]+)"/g)].map((m) => m[1]);
-    const order = designs.map((d) => d.id);
-    assert.deepEqual(cards, order, 'cards are missing or out of order');
-    assert.deepEqual(bgs, order, 'backgrounds are missing or out of order');
+    assert.deepEqual(cards, designs.map((d) => d.id), 'designs are missing from the deck or out of order');
   });
 
-  test(`${page}: the first design is shown before any script runs`, () => {
-    assert.match(section, new RegExp(`class="pj-bg is-on"[^>]*data-id="${designs[0].id}"`));
-    assert.match(section, new RegExp(`class="pj-card is-${designs[0].group} is-active"[^>]*aria-pressed="true"[^>]*data-id="${designs[0].id}"`));
-    assert.equal((section.match(/aria-pressed="true"[^>]*data-id=/g) || []).length, 1, 'exactly one card starts pressed');
+  test(`${page}: the first design is picked before any script runs`, () => {
+    assert.match(section, new RegExp(`class="pj-card is-${designs[0].group} is-on"[^>]*aria-pressed="true"[^>]*data-id="${designs[0].id}"`));
+    assert.equal((section.match(/aria-pressed="true"[^>]*data-id=/g) || []).length, 1, 'exactly one design starts picked');
   });
 
-  test(`${page}: the group counts match the cards, and AI agents is disabled`, () => {
-    const count = (g) => Number(section.match(new RegExp(`data-group="${g}"[^>]*>[^<]*<span class="pj-gcount"[^>]*>(\\d+)<`))?.[1]);
+  test(`${page}: the group counts match the designs, and AI agents is shown as Soon`, () => {
+    const count = (g) => Number(section.match(new RegExp(`data-group="${g}"[^>]*>[^<]*<span class="pj-n"[^>]*>(\\d+)<`))?.[1]);
     assert.equal(count('all'), designs.length);
     assert.equal(count('dash'), designs.filter((d) => d.group === 'dash').length);
     assert.equal(count('app'), designs.filter((d) => d.group === 'app').length);
-    assert.match(section, /class="pj-group is-soon"[^>]*disabled/);
+    assert.match(section, /<p class="pj-soon"[^>]*>[^<]+<span class="pj-tag"[^>]*>[^<]+<\/span><\/p>/);
   });
 
-  test(`${page}: each app ships its three screens, hidden until opened`, () => {
+  test(`${page}: each app ships its three screens for the full view, hidden until opened`, () => {
     for (const d of designs.filter((x) => x.group === 'app')) {
       const at = section.indexOf(`data-screens="${d.id}"`);
       assert.ok(at > 0, `${d.id} has no screens block`);
-      const open = section.lastIndexOf('<div', at);
+      const open = section.lastIndexOf('<span', at);
       const ends = [section.indexOf('data-screens=', at + 1), section.indexOf('class="pj-cap"', at)].filter((i) => i > 0);
       const block = section.slice(open, Math.min(...ends));
       assert.match(block.slice(0, block.indexOf('>')), /\shidden(\s|$)/, `${d.id}'s screens are not hidden`);
