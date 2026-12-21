@@ -15,9 +15,13 @@
  * box on a phone; CSS shows one. Every project's panel is rendered here, so
  * with no script the first one still shows, and the buoys are still buttons.
  *
- * The section is one screen tall. Its layout follows the section's own size
- * (a size container), so the map always fits beside or above the panel.
+ * The section is as tall as its content, like the other sections. The chart
+ * and the panel share one card; a light (a photograph of a lit sphere's edge)
+ * rises behind the panel, which is frosted glass. The layout follows the width
+ * of the section's content box (a container query), not the window's.
  */
+import { Image } from 'astro:assets';
+import glow from '../assets/experience-glow.png';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
@@ -128,9 +132,6 @@ const rose = (() => {
   };
 })();
 
-const gridX = [160, 320, 480, 640, 800, 960, 1120];
-const gridY = [160, 320, 480, 640];
-
 /* ------------------------------------------------------------ the projects */
 const points = e.jobs.flatMap((job, j) =>
   job.items.map((item, k) => {
@@ -159,132 +160,137 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 ---
 
 <section class="mp" id="work" aria-labelledby="mp-h" data-mp data-status={e.status}>
-  <div class="mp-in">
-    <svg class="mp-grid" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {gridX.map((x) => <path d={`M${x} 0V800`} />)}
-      {gridY.map((y) => <path d={`M0 ${y}H1280`} />)}
-    </svg>
-    <div class="mp-neat" aria-hidden="true"><i class="nt nt-t"></i><i class="nt nt-b"></i><i class="nt nt-l"></i><i class="nt nt-r"></i></div>
+  <div class="shell">
+    <div class="mp-wrap">
+      <div class="mp-glow" aria-hidden="true">
+        <Image src={glow} alt="" widths={[480, 736]} sizes="(max-width: 760px) 420px, 560px" quality={88} loading="lazy" />
+      </div>
 
-    <div class="mp-head rise">
-      <h2 class="mp-h2" id="mp-h">{e.heading}</h2>
-      <p class="mp-intro">{e.intro}</p>
-    </div>
+      <div class="mp-head rise">
+        <h2 class="mp-h2" id="mp-h">{e.heading}</h2>
+        <p class="mp-intro">{e.intro}</p>
+      </div>
 
-    <div class="mp-stage">
-      <div class="mp-box">
-        {
-          [
-            { c: desk, cls: 'is-desk', w: DW, h: DH },
-            { c: phone, cls: 'is-phone', w: PW, h: PH },
-          ].map(({ c, cls, w, h }) => (
-            <svg class:list={['mp-lines', cls]} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-              <path class="land" d={c.land} />
-              <path class="coast" d={c.coast} />
-              {c.depths.map((dl) => (
-                <path class="depth" d={dl.d} stroke-opacity={dl.opacity} stroke-dasharray={dl.dash} />
-              ))}
-              {cls === 'is-desk' && (
-                <g class="rose">
-                  <circle cx={rose.cx} cy={rose.cy} r={rose.r} stroke-opacity="0.24" />
-                  <circle cx={rose.cx} cy={rose.cy} r={rose.inner} stroke-opacity="0.12" />
-                  <path d={rose.ticks} stroke-opacity="0.26" />
-                  <path d={rose.needle} fill="#CAF0F8" fill-opacity="0.08" stroke-opacity="0.45" />
-                  <path d={rose.north} fill="#CAF0F8" fill-opacity="0.6" stroke="none" />
-                  <path d={rose.cross} stroke-opacity="0.3" />
-                  <text x={rose.cx} y={rose.ny}>N</text>
-                </g>
-              )}
-              {c.routes.map((r) => (
-                <path class:list={['rt', `rt-${r.co}`, { 'is-lit': r.co === points[0].co }]} data-co={r.co} d={r.d} />
-              ))}
-            </svg>
-          ))
-        }
+      <div class="mp-frame rise" data-anim-delay="80">
+        <div class="mp-map">
+          <div class="mp-box">
+            {
+              [
+                { c: desk, cls: 'is-desk', w: DW, h: DH },
+                { c: phone, cls: 'is-phone', w: PW, h: PH },
+              ].map(({ c, cls, w, h }) => (
+                <svg class:list={['mp-lines', cls]} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+                  <path class="land" d={c.land} />
+                  <path class="coast" d={c.coast} />
+                  {c.depths.map((dl) => (
+                    <path class="depth" d={dl.d} stroke-opacity={dl.opacity} stroke-dasharray={dl.dash} />
+                  ))}
+                  {cls === 'is-desk' && (
+                    <g class="rose">
+                      <circle cx={rose.cx} cy={rose.cy} r={rose.r} stroke-opacity="0.24" />
+                      <circle cx={rose.cx} cy={rose.cy} r={rose.inner} stroke-opacity="0.12" />
+                      <path d={rose.ticks} stroke-opacity="0.26" />
+                      <path d={rose.needle} fill="#CAF0F8" fill-opacity="0.08" stroke-opacity="0.45" />
+                      <path d={rose.north} fill="#CAF0F8" fill-opacity="0.6" stroke="none" />
+                      <path d={rose.cross} stroke-opacity="0.3" />
+                      <text x={rose.cx} y={rose.ny}>N</text>
+                    </g>
+                  )}
+                  {c.routes.map((r) => (
+                    <path class:list={['rt', `rt-${r.co}`, { 'is-lit': r.co === points[0].co }]} data-co={r.co} d={r.d} />
+                  ))}
+                </svg>
+              ))
+            }
 
-        {
-          e.jobs.map((job, j) => {
-            const [dx, dy] = harbourAt(j, false);
-            const [px, py] = harbourAt(j, true);
-            return (
-              <span class="mp-harb" style={`--x: ${pct(dx, DW)}; --y: ${pct(dy, DH)}; --px: ${pct(px, PW)}; --py: ${pct(py, PH)}`} aria-hidden="true">
-                <Fragment set:html={ANCHOR} />
-                <b>{job.company.toUpperCase()}</b>
-              </span>
-            );
-          })
-        }
+            {
+              e.jobs.map((job, j) => {
+                const [dx, dy] = harbourAt(j, false);
+                const [px, py] = harbourAt(j, true);
+                return (
+                  <span class="mp-harb" style={`--x: ${pct(dx, DW)}; --y: ${pct(dy, DH)}; --px: ${pct(px, PW)}; --py: ${pct(py, PH)}`} aria-hidden="true">
+                    <Fragment set:html={ANCHOR} />
+                    <b>{job.company.toUpperCase()}</b>
+                  </span>
+                );
+              })
+            }
 
-        <div class="mp-pts" role="group" aria-label={e.chartLabel}>
-          {
-            points.map((p, i) => (
-              <button
-                class:list={['mp-pt', `co-${p.co}`, `l-${p.spot[2]}`, `p-${p.spot[5]}`, { 'is-on': i === 0 }]}
-                type="button"
-                data-i={i}
-                data-co={p.co}
-                data-name={p.title}
-                style={place(p.spot)}
-                aria-pressed={i === 0 ? 'true' : 'false'}
-                aria-label={`${p.title}, ${p.kind.toLowerCase()}, ${p.company}`}
-              >
-                <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
-                <span class="mp-lab" aria-hidden="true"><b>{p.title}</b><span>{p.kind}</span></span>
-              </button>
-            ))
-          }
+            <div class="mp-pts" role="group" aria-label={e.chartLabel}>
+              {
+                points.map((p, i) => (
+                  <button
+                    class:list={['mp-pt', `co-${p.co}`, `l-${p.spot[2]}`, `p-${p.spot[5]}`, { 'is-on': i === 0 }]}
+                    type="button"
+                    data-i={i}
+                    data-co={p.co}
+                    data-name={p.title}
+                    style={place(p.spot)}
+                    aria-pressed={i === 0 ? 'true' : 'false'}
+                    aria-label={`${p.title}, ${p.kind.toLowerCase()}, ${p.company}`}
+                  >
+                    <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
+                    <span class="mp-lab" aria-hidden="true"><b>{p.title}</b><span>{p.kind}</span></span>
+                  </button>
+                ))
+              }
+            </div>
+
+            <a class={`mp-pt mp-you l-${youSpot[2]} p-${youSpot[5]}`} href="#contact" style={place(youSpot)}>
+              <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
+              <span class="mp-lab"><b>{e.you}</b><span class="go">{e.cta} <Fragment set:html={GO} /></span></span>
+            </a>
+          </div>
         </div>
 
-        <a class={`mp-pt mp-you l-${youSpot[2]} p-${youSpot[5]}`} href="#contact" style={place(youSpot)}>
-          <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
-          <span class="mp-lab"><b>{e.you}</b><span class="go">{e.cta} <Fragment set:html={GO} /></span></span>
-        </a>
+        <aside class="mp-panel" aria-label={e.panelLabel}>
+          <div class="mp-arrows">
+            <button class="mp-arrow" type="button" data-step="-1" aria-label={e.previous} set:html={LEFT} />
+            <button class="mp-arrow" type="button" data-step="1" aria-label={e.next} set:html={RIGHT} />
+          </div>
+          <div class="mp-cards">
+            {
+              points.map((p, i) => (
+                <article class="mp-card" data-i={i} hidden={i !== 0}>
+                  <h3 class="mp-name">{p.title}</h3>
+                  <p class="mp-meta">
+                    <span class={`key co-${p.co}`} aria-hidden="true" set:html={BUOY} />
+                    <span class="mp-who">{p.company} · {p.role}</span>
+                    <span class="mp-count">{i + 1} / {total}</span>
+                  </p>
+                  <p class="mp-kind">{p.kind}</p>
+                  <p class="mp-desc">{p.text}</p>
+                  {p.notes && (
+                    <div class="mp-notes">
+                      {p.notes.map((n) => (
+                        <div class="mp-note">
+                          <h4>{n.title}</h4>
+                          <p>{n.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {p.tags && <p class="mp-tags">{p.tags}</p>}
+                </article>
+              ))
+            }
+          </div>
+        </aside>
       </div>
+
+      <p class="mp-legend" aria-hidden="true">
+        {
+          e.jobs.map((job, j) => (
+            <span>
+              <i class={`lg-buoy co-${cos[j]}`} set:html={BUOY} />
+              <i class={`sw sw-${cos[j]}`} />
+              {e.route.replace('{company}', job.company)}
+            </span>
+          ))
+        }
+      </p>
+      <p class="visually-hidden" aria-live="polite" data-mp-status></p>
     </div>
-
-    <aside class="mp-panel" aria-label={e.panelLabel}>
-      <div class="mp-arrows">
-        <button class="mp-arrow" type="button" data-step="-1" aria-label={e.previous} set:html={LEFT} />
-        <button class="mp-arrow" type="button" data-step="1" aria-label={e.next} set:html={RIGHT} />
-      </div>
-      {
-        points.map((p, i) => (
-          <article class="mp-card" data-i={i} hidden={i !== 0}>
-            <h3 class="mp-name">{p.title}</h3>
-            <p class="mp-meta">
-              <span class={`key co-${p.co}`} aria-hidden="true" set:html={BUOY} />
-              <span class="mp-who">{p.company} · {p.role}</span>
-              <span class="mp-count">{i + 1} / {total}</span>
-            </p>
-            <p class="mp-desc">{p.text}</p>
-            {p.notes && (
-              <div class="mp-notes">
-                {p.notes.map((n) => (
-                  <div class="mp-note">
-                    <h4>{n.title}</h4>
-                    <p>{n.text}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-            {p.tags && <p class="mp-tags">{p.tags}</p>}
-          </article>
-        ))
-      }
-    </aside>
-
-    <p class="mp-legend" aria-hidden="true">
-      {
-        e.jobs.map((job, j) => (
-          <span>
-            <i class={`lg-buoy co-${cos[j]}`} set:html={BUOY} />
-            <i class={`sw sw-${cos[j]}`} />
-            {e.route.replace('{company}', job.company)}
-          </span>
-        ))
-      }
-    </p>
-    <p class="visually-hidden" aria-live="polite" data-mp-status></p>
   </div>
 </section>
 
@@ -293,7 +299,6 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     const pts = [...root.querySelectorAll<HTMLButtonElement>('.mp-pts .mp-pt')];
     const cards = [...root.querySelectorAll<HTMLElement>('.mp-card')];
     const routes = [...root.querySelectorAll<SVGPathElement>('.rt')];
-    const panel = root.querySelector<HTMLElement>('.mp-panel');
     const status = root.querySelector<HTMLElement>('[data-mp-status]');
     const n = pts.length;
     let cur = 0;
@@ -307,7 +312,6 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
       cards.forEach((c, k) => (c.hidden = k !== cur));
       const co = pts[cur].dataset.co;
       for (const r of routes) r.classList.toggle('is-lit', r.dataset.co === co);
-      if (panel) panel.scrollTop = 0;
       if (status) {
         status.textContent = (root.dataset.status ?? '')
           .replace('{name}', pts[cur].dataset.name ?? '')
@@ -339,23 +343,19 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
   /* Global, not scoped: the buoys are set:html markup, which carries no scope
      attribute. Every rule starts at .mp, so nothing leaks. */
   .mp {
+    --mp-pad: clamp(4.5rem, 9vw, 8rem);
     position: relative;
-    block-size: 100vh;
-    block-size: 100svh;
-    min-block-size: 640px;
-    container: mp / size;
-    overflow: hidden;
+    isolation: isolate;
+    overflow: clip;
+    padding-block: var(--mp-pad);
     background: var(--void);
     color: #eef4f8;
   }
 
-  .mp-in {
-    --padx: max(64px, calc(50cqw - 576px));
-    --top: clamp(170px, 25cqh, 200px);
-    --bot: clamp(32px, 7cqh, 56px);
-    --pw: 380px;
-    position: absolute;
-    inset: 0;
+  /* the layout follows this box's width, not the window's */
+  .mp-wrap {
+    position: relative;
+    container: mp / inline-size;
   }
 
   .mp button {
@@ -364,82 +364,36 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     cursor: pointer;
   }
 
-  /* the chart's paper: a faint grid, and a neatline with the scale's black and white bars */
-  .mp-grid {
+  /* The light: a photograph of a lit sphere's edge, mirrored so it rises behind
+     the project panel. It sits under everything in the section, runs its full
+     height, and fades out at the top and bottom so no edge shows. */
+  .mp-glow {
     position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
+    z-index: -1;
+    inset-block: calc(var(--mp-pad) * -1);
+    inset-inline-end: -200px;
+    aspect-ratio: 736 / 1408;
     pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 15%, #000 84%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 15%, #000 84%, transparent 100%);
   }
 
-  .mp-grid path {
-    stroke: var(--frost);
-    stroke-opacity: 0.04;
-    stroke-width: 1;
-  }
-
-  .mp-neat {
-    position: absolute;
-    inset: 20px;
-    z-index: 1;
-    border: 1px solid rgb(var(--frost-ch) / 0.2);
-    pointer-events: none;
-  }
-
-  .mp-neat::after {
-    content: '';
-    position: absolute;
-    inset: 5px;
-    border: 1px solid rgb(var(--frost-ch) / 0.12);
-  }
-
-  .mp .nt {
-    position: absolute;
+  .mp-glow img {
     display: block;
-  }
-
-  .mp .nt-t,
-  .mp .nt-b {
-    inset-inline: 0;
-    block-size: 5px;
-    background: repeating-linear-gradient(90deg, rgb(var(--frost-ch) / 0.2) 0 40px, transparent 40px 80px);
-  }
-
-  .mp .nt-t {
-    inset-block-start: 0;
-  }
-
-  .mp .nt-b {
-    inset-block-end: 0;
-  }
-
-  .mp .nt-l,
-  .mp .nt-r {
-    inset-block: 0;
-    inline-size: 5px;
-    background: repeating-linear-gradient(180deg, rgb(var(--frost-ch) / 0.2) 0 40px, transparent 40px 80px);
-  }
-
-  .mp .nt-l {
-    inset-inline-start: 0;
-  }
-
-  .mp .nt-r {
-    inset-inline-end: 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: 0.92;
   }
 
   .mp-head {
-    position: absolute;
-    inset-inline: var(--padx);
-    inset-block-start: clamp(40px, 9cqh, 72px);
-    z-index: 2;
-    pointer-events: none;
+    margin-block-end: 40px;
   }
 
   .mp-h2 {
     margin: 0;
-    font-size: 48px;
+    font-size: clamp(2rem, 1.3rem + 2.2vw, 3rem);
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.02em;
@@ -453,20 +407,43 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     color: var(--ink-muted);
   }
 
-  /* the map, beside the panel */
-  .mp-stage {
-    position: absolute;
-    inset-inline: var(--padx) calc(var(--padx) + var(--pw) + 48px);
-    inset-block: var(--top) var(--bot);
+  /* the card: the chart, then the picked project */
+  .mp-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid rgb(var(--frost-ch) / 0.12);
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 32px 80px -24px rgb(var(--void-ch) / 0.7);
+  }
+
+  /* the chart's paper: night water and a faint grid */
+  .mp-map {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 28px 32px;
+    overflow: hidden;
+    background: #030b20;
+  }
+
+  .mp-map::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgb(var(--frost-ch) / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--frost-ch) / 0.035) 1px, transparent 1px);
+    background-size: 80px 80px;
+    background-position: -1px -1px;
+    pointer-events: none;
   }
 
   .mp-box {
     position: relative;
-    flex: none;
-    inline-size: min(100%, calc((100cqh - var(--top) - var(--bot)) * 720 / 520));
+    inline-size: 100%;
+    max-inline-size: 600px;
     aspect-ratio: 720 / 520;
   }
 
@@ -474,6 +451,7 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     position: absolute;
     inset: 0;
     inline-size: 100%;
+    max-inline-size: none;
     block-size: 100%;
     overflow: visible;
     fill: none;
@@ -560,6 +538,7 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 
   .mp-harb .anchor {
     flex: none;
+    max-inline-size: none;
     padding: 3px;
     border-radius: 6px;
     background: var(--void);
@@ -787,35 +766,30 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     color: var(--frost);
   }
 
-  /* the panel: the picked project */
+  /* the panel: the picked project, on frosted glass, so the light behind it
+     shows through softly */
   .mp-panel {
-    position: absolute;
-    inset-inline-end: var(--padx);
-    inset-block-start: var(--top);
-    z-index: 4;
-    inline-size: var(--pw);
-    max-block-size: calc(100% - var(--top) - var(--bot));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    box-sizing: border-box;
-    padding: 26px 28px 28px;
-    border-radius: 20px;
-    border: 1px solid rgb(var(--frost-ch) / 0.12);
-    /* soft shadows at the top and bottom edge appear only when there is more to scroll */
-    background:
-      linear-gradient(var(--deep) 30%, rgb(5 18 44 / 0)) center top / 100% 36px no-repeat local,
-      linear-gradient(rgb(5 18 44 / 0), var(--deep) 70%) center bottom / 100% 36px no-repeat local,
-      radial-gradient(farthest-side at 50% 0, rgb(var(--ring-ch) / 0.22), transparent) center top / 100% 10px no-repeat scroll,
-      radial-gradient(farthest-side at 50% 100%, rgb(var(--ring-ch) / 0.22), transparent) center bottom / 100% 10px no-repeat scroll,
-      var(--deep);
-    scrollbar-width: thin;
-    scrollbar-color: rgb(var(--frost-ch) / 0.25) transparent;
+    position: relative;
+    padding: 28px;
+    border-block-start: 1px solid rgb(var(--frost-ch) / 0.1);
+    background: rgb(3 11 32 / 0.74);
+    -webkit-backdrop-filter: blur(28px) saturate(1.15);
+    backdrop-filter: blur(28px) saturate(1.15);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .mp-panel {
+      background: #030b20;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
   .mp-arrows {
     position: absolute;
-    inset-block-start: 26px;
+    inset-block-start: 28px;
     inset-inline-end: 28px;
+    z-index: 1;
     display: flex;
     gap: 8px;
   }
@@ -832,6 +806,10 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     transition: border-color 0.2s ease, background-color 0.2s ease;
   }
 
+  .mp-arrow svg {
+    max-inline-size: none;
+  }
+
   .mp-arrow:hover {
     border-color: rgb(var(--frost-ch) / 0.75);
     background: rgb(var(--frost-ch) / 0.08);
@@ -842,13 +820,22 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     outline-offset: 3px;
   }
 
+  /* every card sits in the same cell, so the panel can keep the tallest one's height */
+  .mp-cards {
+    display: grid;
+  }
+
+  .mp-card {
+    grid-area: 1 / 1;
+  }
+
   .mp-name {
     display: flex;
     align-items: center;
     min-block-size: 44px;
     margin: 0;
     padding-inline-end: 104px;
-    font-size: 34px;
+    font-size: 30px;
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.02em;
@@ -898,23 +885,34 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     color: var(--ink-muted);
   }
 
+  /* what it is: shown here only where the phone chart leaves it out */
+  .mp-kind {
+    display: none;
+    margin: 10px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
   .mp-desc {
-    margin: 14px 0 0;
-    font-size: 16.5px;
+    margin: 12px 0 0;
+    font-size: 16px;
     line-height: 1.65;
     color: #cfdde8;
     text-wrap: pretty;
   }
 
   .mp-note {
-    margin-block-start: 16px;
-    padding-block-start: 14px;
+    margin-block-start: 14px;
+    padding-block-start: 12px;
     border-block-start: 1px solid rgb(var(--frost-ch) / 0.1);
   }
 
   .mp-note h4 {
     margin: 0;
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 700;
     line-height: 1.5;
     color: #eef4f8;
@@ -922,35 +920,31 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 
   .mp-note p {
     margin: 3px 0 0;
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.6;
     color: #cfdde8;
     text-wrap: pretty;
   }
 
   .mp-tags {
-    margin: 16px 0 0;
+    margin: 14px 0 0;
     font-size: 14px;
     font-weight: 500;
     line-height: 1.6;
     color: var(--ink-muted);
   }
 
-  /* the key, bottom right: each buoy shape with its route */
+  /* the key, under the card: each buoy shape with its route */
   .mp-legend {
-    position: absolute;
-    inset-inline-end: var(--padx);
-    inset-block-end: calc(var(--bot) / 2 - 10px);
-    z-index: 2;
     display: flex;
     align-items: center;
-    gap: 24px;
-    margin: 0;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin: 16px 0 0;
     font-size: 13px;
     font-weight: 600;
     line-height: 20px;
     color: var(--ink-muted);
-    pointer-events: none;
   }
 
   .mp-legend span {
@@ -977,15 +971,14 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     border-block-start: 2.4px dotted var(--frost);
   }
 
-  /* WHICH LAYOUT. The computer chart needs a box about 560px wide or more, or
-     its labels meet. So, by the section's own size:
-     - side by side, computer chart: 1180px and wider, or landscape from 1000px;
-     - stacked, computer chart: upright, 601px and wider, and 976px tall or more;
-     - side by side, phone chart: landscape, 601 to 999px wide;
-     - stacked, phone chart: phones, and upright windows too short for the first. */
+  /* WHICH LAYOUT, by the width of this section's content box. The computer
+     chart needs a box about 560px wide or more, or its labels meet. So:
+     - 1000px and wider: the chart and the panel side by side;
+     - 640 to 999px: the computer chart, with the panel under it;
+     - under 640px: the phone chart, with the panel under it. */
 
   /* label sides on the computer chart */
-  @container mp (min-width: 1180px) or ((min-width: 1000px) and (min-aspect-ratio: 1 / 1)) or ((min-width: 601px) and (max-aspect-ratio: 999 / 1000) and (min-height: 976px)) {
+  @container mp (min-width: 640px) {
     .mp .l-t .mp-lab {
       bottom: calc(50% + 32px);
       left: 50%;
@@ -1018,58 +1011,32 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     }
   }
 
-  /* from 601 to 1179px: a narrower panel */
-  @container mp (min-width: 601px) and (max-width: 1179px) {
-    .mp-in {
-      --padx: 40px;
-      --pw: 320px;
-    }
-
-    .mp-stage {
-      inset-inline-end: calc(var(--padx) + var(--pw) + 32px);
-    }
-
-    .mp-lab b {
-      font-size: 13.5px;
-    }
-  }
-
-  /* stacked, computer chart: the map on top and the panel under it. The map
-     gives up width before the panel drops under 300px. */
-  @container mp (min-width: 601px) and (max-width: 1179px) and (max-aspect-ratio: 999 / 1000) and (min-height: 976px) {
-    .mp-in {
-      --sw: min(100cqw - 80px, 580px, (100cqh - var(--top) - var(--bot) - 316px) * 720 / 520);
-    }
-
-    .mp-stage {
-      inset-inline-end: var(--padx);
-      inset-block-end: auto;
-      block-size: calc(var(--sw) * 520 / 720);
-    }
-
-    .mp-box {
-      inline-size: var(--sw);
+  /* side by side. Every card keeps its room here, so the card's height never
+     jumps when another project is picked. */
+  @container mp (min-width: 1000px) {
+    .mp-frame {
+      grid-template-columns: minmax(0, 1fr) 360px;
     }
 
     .mp-panel {
-      inset-inline-start: 50%;
-      inset-inline-end: auto;
-      inset-block: calc(var(--top) + var(--sw) * 520 / 720 + 16px) var(--bot);
-      inline-size: min(100cqw - 80px, 580px);
-      max-block-size: none;
-      transform: translateX(-50%);
+      border-block-start: 0;
+      border-inline-start: 1px solid rgb(var(--frost-ch) / 0.1);
     }
 
-    .mp-notes {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      column-gap: 24px;
+    .mp-card[hidden] {
+      display: block;
+      visibility: hidden;
     }
   }
 
-  /* the phone chart, wherever the computer chart would be too small */
-  @container mp (max-width: 600px) or ((max-width: 1179px) and (max-aspect-ratio: 999 / 1000) and (max-height: 975.98px)) or ((min-width: 601px) and (max-width: 999px) and (min-aspect-ratio: 1 / 1)) {
+  /* the phone chart: names only on the chart, and what each one is in the panel */
+  @container mp (max-width: 639.98px) {
+    .mp-map {
+      padding: 16px 8px 18px;
+    }
+
     .mp-box {
+      max-inline-size: 440px;
       aspect-ratio: 358 / 360;
     }
 
@@ -1113,12 +1080,13 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
       margin: -8px 0 0 -24px;
     }
 
-    .mp-lab b {
+    .mp-lab b,
+    .mp-you .mp-lab b {
       font-size: 13.5px;
     }
 
-    .mp-lab > span {
-      font-size: 11.5px;
+    .mp-pt:not(.mp-you) .mp-lab > span {
+      display: none;
     }
 
     .mp .p-t .mp-lab {
@@ -1153,70 +1121,17 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
       text-align: left;
     }
 
-    .mp-you .mp-lab b {
-      font-size: 13.5px;
-    }
-  }
-
-  /* side by side, phone chart: as tall as the room beside the panel */
-  @container mp (min-width: 601px) and (max-width: 999px) and (min-aspect-ratio: 1 / 1) {
-    .mp-box {
-      inline-size: min(100%, calc((100cqh - var(--top) - var(--bot)) * 358 / 360));
-    }
-  }
-
-  /* stacked, phone chart: the panel under the chart. The chart gives up width
-     before the panel drops under 240px. */
-  @container mp (max-width: 600px) or ((max-width: 1179px) and (max-aspect-ratio: 999 / 1000) and (max-height: 975.98px)) {
-    .mp-in {
-      --padx: 16px;
-      --top: 122px;
-      --bw: min(100cqw - 32px, (100cqh - var(--top) - 268px) * 358 / 360);
-    }
-
-    .mp-neat {
-      inset: 8px;
-    }
-
-    .mp-head {
-      inset-block-start: 28px;
-    }
-
-    .mp-h2 {
-      font-size: 30px;
-    }
-
-    .mp-intro {
-      margin-block-start: 6px;
-      font-size: 14.5px;
-      line-height: 1.5;
-    }
-
-    .mp-stage {
-      inset-inline: 16px;
-      inset-block: var(--top) auto;
-    }
-
-    .mp-box {
-      inline-size: var(--bw);
-    }
-
     .mp-panel {
-      inset-inline: 16px;
-      inset-block: calc(var(--top) + var(--bw) * 360 / 358 + 12px) auto;
-      inline-size: auto;
-      max-block-size: calc(100% - var(--top) - var(--bw) * 360 / 358 - 28px);
-      padding: 18px 18px 20px;
-      border-radius: 18px;
+      padding: 20px 18px 22px;
     }
 
     .mp-arrows {
-      inset-block-start: 18px;
+      inset-block-start: 20px;
       inset-inline-end: 18px;
     }
 
     .mp-name {
-      font-size: 27px;
+      font-size: 26px;
     }
 
     .mp-meta {
@@ -1224,15 +1139,14 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
       font-size: 14px;
     }
 
-    .mp-desc {
-      margin-block-start: 10px;
-      font-size: 15.5px;
-      line-height: 1.6;
+    .mp-kind {
+      display: block;
     }
 
-    .mp-note {
-      margin-block-start: 12px;
-      padding-block-start: 10px;
+    .mp-desc {
+      margin-block-start: 8px;
+      font-size: 15.5px;
+      line-height: 1.6;
     }
 
     .mp-note h4,
@@ -1249,37 +1163,35 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
       font-size: 13.5px;
     }
 
-    .mp-legend {
-      display: none;
+    /* on a phone the light rises behind the panel, under the chart, and keeps
+       away from the heading */
+    .mp-glow {
+      inset-block-start: 34%;
+      inset-inline-end: -150px;
     }
-
   }
 
-  /* narrow phones: a little more room for the heading, and smaller labels,
-     so the longer French words never touch */
-  @container mp (max-width: 380px) {
-    .mp-in {
-      --top: 132px;
-    }
-
-    .mp-intro {
-      font-size: 13.5px;
-    }
-
+  /* narrow phones: smaller names, so the longer ones never touch */
+  @container mp (max-width: 340px) {
     .mp-lab b,
     .mp-you .mp-lab b {
       font-size: 12.5px;
     }
 
-    .mp-lab > span,
     .mp-you .mp-lab .go {
-      font-size: 10.5px;
+      font-size: 12px;
     }
   }
 
-  @media (max-width: 600px) {
-    .mp {
-      min-block-size: 760px;
+  @media (max-width: 760px) {
+    .mp-head {
+      margin-block-end: 28px;
+    }
+
+    .mp-intro {
+      margin-block-start: 8px;
+      font-size: 15.5px;
+      line-height: 1.6;
     }
   }
 
