@@ -1,24 +1,29 @@
 ---
 /**
- * Experience, as a sea chart at night. Each company is a harbour on the coast,
- * and each thing built there is a buoy on that company's route out to sea.
- * Pick a buoy (or use the arrows, or the arrow keys on a buoy) to read it in
- * the panel. The picked buoy flashes twice every five seconds, like a real
- * light, and its company's route lights up. There are no dates.
+ * Experience, as a lighthouse chart. One wide chart in a glass card: land on
+ * the left with contour lines, a glass tile for each company on that land, and
+ * the sea to the east. Each thing built is a lighthouse on its company's route
+ * out to sea. Pick one (or use the arrows, or the arrow keys on a lighthouse)
+ * to read it in the strip under the chart, in the same card. The picked
+ * lighthouse sends out rings of light, and its company's route lights up.
+ * There are no dates.
  *
- * The symbols follow the paper charts (NOAA Chart No. 1): a small circle marks
- * the buoy's position, a flat-topped can buoy for Aidodev, a pointed nun buoy
- * for Activiity, and the light's flare beside it. The last buoy is unlit and
- * dashed: the visitor's project, and it links to Contact.
+ * The last lighthouse is drawn but not built: the visitor's project. It links
+ * to Contact.
  *
- * The chart is drawn twice, in a 720 x 520 box on a computer and a 358 x 360
- * box on a phone; CSS shows one. Every project's panel is rendered here, so
- * with no script the first one still shows, and the buoys are still buttons.
+ * The chart is drawn twice, in a 1152 x 560 box on a computer and a 358 x 450
+ * box on a phone; CSS shows one. Every project's strip is rendered here, so
+ * with no script the first one still shows, and the lighthouses are still
+ * buttons.
  *
- * The section is as tall as its content, like the other sections. The chart
- * and the panel share one card; a light (a photograph of a lit sphere's edge)
- * rises behind the panel, which is frosted glass. The layout follows the width
- * of the section's content box (a container query), not the window's.
+ * The light behind the section is a photograph of a lit sphere's edge. It
+ * rises on the right and fades out on all four sides, so no edge of it shows.
+ * The card is frosted glass, so the light shows softly through it.
+ *
+ * The whole section fits on one screen: the card's width follows the
+ * window's height, so the heading, the chart and the strip all show at once.
+ * Its layout follows the width of the section's content box and of the card
+ * (container queries), not the window's.
  */
 import { Image } from 'astro:assets';
 import glow from '../assets/experience-glow.png';
@@ -27,34 +32,35 @@ import { useTranslations } from '../i18n/utils';
 const t = useTranslations(Astro.currentLocale);
 const e = t.experience;
 
-const DW = 720, DH = 520; // the computer box
-const PW = 358, PH = 360; // the phone box
+const DW = 1152, DH = 560; // the computer chart: the card's full width
+const PW = 358, PH = 450; // the phone chart
 
-type Side = 't' | 'b' | 'l' | 'r';
+type Side = 't' | 'b';
 type Spot = readonly [number, number, Side, number, number, Side];
 
-/* Where each buoy sits, in job order: computer x, y and label side, then the
-   same on the phone. The routes zigzag east so no label meets a line. */
+/* Where each lighthouse stands, in job order: computer x, y and label side,
+   then the same on the phone. The routes zigzag east, so no label meets a
+   line, and a label above never meets a label below. */
 const spots: Spot[][] = [
   [
-    [150, 96, 't', 84, 66, 't'],
-    [262, 200, 'b', 146, 136, 'b'],
-    [366, 84, 't', 204, 66, 't'],
-    [470, 194, 'b', 258, 136, 'b'],
-    [580, 80, 't', 310, 72, 't'],
+    [367, 128, 't', 100, 76, 't'],
+    [478, 222, 'b', 154, 158, 'b'],
+    [581, 112, 't', 208, 76, 't'],
+    [684, 218, 'b', 262, 158, 'b'],
+    [793, 106, 't', 300, 82, 't'],
   ],
   [
-    [190, 352, 't', 96, 266, 't'],
-    [336, 446, 'b', 182, 322, 'b'],
-    [488, 356, 't', 276, 262, 't'],
+    [407, 372, 't', 108, 292, 't'],
+    [551, 456, 'b', 180, 346, 'b'],
+    [701, 376, 't', 286, 290, 't'],
   ],
 ];
+const youSpot: Spot = [858, 440, 'b', 316, 372, 'b'];
 /* each company's harbour: its y on the computer, then on the phone (x is the coast) */
 const harbourY = [
-  [170, 104],
-  [412, 304],
+  [196, 118],
+  [430, 300],
 ];
-const youSpot: Spot = [646, 444, 'b', 330, 300, 'l'];
 const cos = ['a', 'b'] as const;
 
 /* ------------------------------------------------------------ drawing helpers */
@@ -63,11 +69,14 @@ const f = (v: number) => {
   return s === '-0' ? '0' : s;
 };
 const pct = (v: number, total: number) => `${+((v / total) * 100).toFixed(3)}%`;
-const place = (s: Spot) => `--x: ${pct(s[0], DW)}; --y: ${pct(s[1], DH)}; --px: ${pct(s[3], PW)}; --py: ${pct(s[4], PH)}`;
+const place = (x: number, y: number, px: number, py: number) =>
+  `--x: ${pct(x, DW)}; --y: ${pct(y, DH)}; --px: ${pct(px, PW)}; --py: ${pct(py, PH)}`;
+
+type Pt = [number, number];
 
 /* a smooth line through the points (Catmull-Rom, written as cubic Béziers) */
-const smooth = (pts: [number, number][], t = 0.5) => {
-  const p = [pts[0], ...pts, pts[pts.length - 1]];
+const smooth = (pts: Pt[], t = 0.5, closed = false) => {
+  const p = closed ? [pts[pts.length - 1], ...pts, pts[0], pts[1]] : [pts[0], ...pts, pts[pts.length - 1]];
   let d = `M${f(p[1][0])} ${f(p[1][1])}`;
   for (let i = 1; i < p.length - 2; i++) {
     const [p0, p1, p2, p3] = [p[i - 1], p[i], p[i + 1], p[i + 2]];
@@ -75,62 +84,139 @@ const smooth = (pts: [number, number][], t = 0.5) => {
     const c2 = [p2[0] - ((p3[0] - p1[0]) * t) / 3, p2[1] - ((p3[1] - p1[1]) * t) / 3];
     d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
   }
-  return d;
+  return closed ? `${d}Z` : d;
 };
 
-/* The coastline's x at height y; with a depth, the x of a depth line that far
-   out to sea. Two slow waves make the coast, and a bay opens at each harbour.
-   Depth lines are calmer the further out they lie, as on a real chart. */
-const coastX = (y: number, phone: boolean, depth = 0) => {
+/* The coast's x at height y. With off > 0, a depth line that far out to sea:
+   calmer the further out it lies. With off < 0, a contour line that far
+   inland: it grows folds of its own. Two slow waves make the coast, and a bay
+   opens at each harbour. */
+const coastX = (y: number, phone: boolean, off = 0) => {
   const c = phone
-    ? { base: 12, a1: 5, a2: 3, p1: 40, p2: 17, bays: harbourY.map((h) => h[1]), w: 20, d: 12, calm: 90, open: 40 }
-    : { base: 34, a1: 14, a2: 8, p1: 70, p2: 27, bays: harbourY.map((h) => h[0]), w: 30, d: 24, calm: 200, open: 80 };
-  const keep = Math.max(0.25, 1 - depth / c.calm);
-  const wave = (c.a1 * Math.sin(y / c.p1) + c.a2 * Math.sin(y / c.p2 + 1)) * keep;
-  const bay = c.bays.reduce((sum, by) => sum + c.d * Math.exp(-(((y - by) / c.w) ** 2)), 0) * Math.max(0, 1 - depth / c.open);
-  return c.base + depth + wave - bay;
+    ? { base: 46, a1: 4, a2: 3, w1: 36, w2: 15, bw: 18, bd: 8, bays: harbourY.map((h) => h[1]) }
+    : { base: 238, a1: 13, a2: 7, w1: 64, w2: 23, bw: 34, bd: 18, bays: harbourY.map((h) => h[0]) };
+  const wave = c.a1 * Math.sin(y / c.w1) + c.a2 * Math.sin(y / c.w2 + 1);
+  const bay = c.bays.reduce((sum, b) => sum + c.bd * Math.exp(-(((y - b) / c.bw) ** 2)), 0);
+  if (off > 0) {
+    const keep = Math.max(0.3, 1 - off / (phone ? 60 : 160));
+    return c.base + off + wave * keep - bay * Math.max(0, 1 - off / (phone ? 24 : 70));
+  }
+  const d = -off;
+  const fold =
+    (d / (phone ? 60 : 190)) *
+    ((phone ? 3 : 11) * Math.sin(y / (phone ? 21 : 43) + d * 0.07) + (phone ? 2 : 6) * Math.sin(y / (phone ? 11 : 17) + d * 0.13));
+  return c.base - d + wave * (1 - Math.min(0.6, d / 300)) - bay * Math.max(0, 1 - d / (phone ? 30 : 90)) + fold;
 };
-const harbourAt = (job: number, phone: boolean): [number, number] => {
+
+/* a hill: a closed, slightly uneven ring */
+const hill = (cx: number, cy: number, rx: number, ry: number, seed: number) =>
+  smooth(
+    Array.from({ length: 28 }, (_, k): Pt => {
+      const a = (2 * Math.PI * k) / 28;
+      const r = 1 + 0.09 * Math.sin(3 * a + seed) + 0.05 * Math.sin(5 * a + seed * 1.7);
+      return [cx + rx * r * Math.cos(a), cy + ry * r * Math.sin(a)];
+    }),
+    0.5,
+    true,
+  );
+
+const harbourAt = (job: number, phone: boolean): Pt => {
   const y = harbourY[job][phone ? 1 : 0];
-  return [coastX(y, phone) + (phone ? 9 : 16), y];
+  return [coastX(y, phone) + (phone ? 6 : 4), y];
 };
 
 const chart = (phone: boolean) => {
-  const [y0, y1, step] = phone ? [-500, 900, 14] : [-800, 1400, 18];
+  const [w, h] = phone ? [PW, PH] : [DW, DH];
+  const [y0, y1, step] = phone ? [-40, h + 40, 8] : [-60, h + 60, 12];
   const ys: number[] = [];
   for (let y = y0; y <= y1; y += step) ys.push(y);
-  const coast = smooth(ys.map((y) => [coastX(y, phone), y]));
-  const depths = (phone ? [9, 22, 40, 64] : [18, 42, 76, 122, 186]).map((dp, k) => ({
-    d: smooth(ys.map((y) => [coastX(y, phone, dp), y])),
-    opacity: [0.2, 0.15, 0.11, 0.08, 0.06][k],
-    dash: k === 0 ? '2 5' : undefined,
+  const line = (off: number) => smooth(ys.map((y): Pt => [coastX(y, phone, off), y]));
+  const coast = line(0);
+
+  const g = phone ? 64 : 96;
+  let grid = '';
+  for (let x = g; x < w; x += g) grid += `M${x} 0V${h}`;
+  for (let y = g; y < h; y += g) grid += `M0 ${y}H${w}`;
+
+  const contours = (phone ? [9, 19, 30] : [18, 38, 62, 90, 122, 158, 198]).map((d, k) => ({
+    d: line(-d),
+    opacity: Math.max(0.07, 0.2 - k * 0.02).toFixed(2),
   }));
+  const hills = phone
+    ? []
+    : [
+        [84, 318, 54, 92, 0.4],
+        [84, 318, 34, 62, 1.1],
+        [84, 318, 16, 32, 2.0],
+        [30, 58, 64, 78, 2.6],
+        [30, 58, 40, 50, 0.9],
+      ].map(([cx, cy, rx, ry, s]) => hill(cx, cy, rx, ry, s));
+  /* heights written along the contours, as on a survey map */
+  const heights = phone
+    ? []
+    : (
+        [
+          ['200', 62, 112],
+          ['300', 122, 520],
+          ['100', 38, 300],
+        ] as const
+      ).map(([text, d, y]) => {
+        const x = coastX(y, false, -d);
+        const ang = (Math.atan2(8, coastX(y + 4, false, -d) - coastX(y - 4, false, -d)) * 180) / Math.PI;
+        return { text, x: f(x), y: f(y), rotate: `rotate(${f(ang > 90 ? ang - 180 : ang)} ${f(x)} ${f(y)})` };
+      });
+  const depths = (
+    phone
+      ? [
+          [10, 0.34, '2 5'],
+          [22, 0.2, '2 6'],
+          [40, 0.12, ''],
+          [64, 0.07, ''],
+        ]
+      : [
+          [14, 0.34, '2 5'],
+          [30, 0.2, '2 6'],
+          [54, 0.11, ''],
+          [88, 0.06, ''],
+        ]
+  ).map(([dp, opacity, dash]) => ({ d: line(dp as number), opacity, dash: dash || undefined }));
+
   const routes = spots.map((row, job) => ({
     co: cos[job],
-    d: smooth([harbourAt(job, phone), ...row.map((s): [number, number] => (phone ? [s[3], s[4]] : [s[0], s[1]]))], 0.42),
+    d: smooth([harbourAt(job, phone), ...row.map((s): Pt => (phone ? [s[3], s[4]] : [s[0], s[1]]))], 0.42),
   }));
-  return { land: `${coast}L-1200 ${y1}L-1200 ${y0}Z`, coast, depths, routes };
+
+  return { id: phone ? 'p' : 'd', w, h, land: `${coast}L-60 ${y1}L-60 ${y0}Z`, coast, grid, contours, hills, heights, depths, routes };
 };
 const desk = chart(false);
 const phone = chart(true);
 
-/* the compass rose, out at sea on the computer chart */
-const rose = (() => {
-  const [cx, cy, r] = [662, 262, 40];
-  const ticks = Array.from({ length: 36 }, (_, k) => {
-    const a = (k * Math.PI) / 18;
-    const r2 = r * (k % 9 ? 0.86 : 0.8);
-    return `M${f(cx + r * Math.cos(a))} ${f(cy + r * Math.sin(a))}L${f(cx + r2 * Math.cos(a))} ${f(cy + r2 * Math.sin(a))}`;
-  }).join('');
-  const [s1, s2] = [r * 0.7, r * 0.13];
-  return {
-    cx, cy, r, inner: f(r * 0.78), ticks,
-    needle: `M${f(cx)} ${f(cy - s1)}L${f(cx + s2)} ${f(cy)}L${f(cx)} ${f(cy + s1)}L${f(cx - s2)} ${f(cy)}Z`,
-    north: `M${f(cx)} ${f(cy - s1)}L${f(cx + s2)} ${f(cy)}L${f(cx - s2)} ${f(cy)}Z`,
-    cross: `M${f(cx - s1)} ${f(cy)}L${f(cx)} ${f(cy - s2)}L${f(cx + s1)} ${f(cy)}L${f(cx)} ${f(cy + s2)}Z`,
-    ny: f(cy - r - 6),
-  };
-})();
+/* the compass: an eight-point star in a ring of ticks; each point is half lit */
+const compass = (cx: number, cy: number, r: number) => {
+  const n = r > 24 ? 72 : 36;
+  let ticks = '';
+  for (let k = 0; k < n; k++) {
+    const a = (k * 2 * Math.PI) / n;
+    const r2 = r * (k % (n / 8) ? 0.9 : 0.82);
+    ticks += `M${f(cx + r * Math.cos(a))} ${f(cy + r * Math.sin(a))}L${f(cx + r2 * Math.cos(a))} ${f(cy + r2 * Math.sin(a))}`;
+  }
+  const star = Array.from({ length: 8 }, (_, k) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 4;
+    const long = k % 2 === 0;
+    const len = r * (long ? 0.92 : 0.56);
+    const half = r * (long ? 0.15 : 0.11);
+    const tip = `${f(cx + len * Math.cos(a))} ${f(cy + len * Math.sin(a))}`;
+    const side = (s: number) => `${f(cx + half * Math.cos(a + (s * Math.PI) / 2))} ${f(cy + half * Math.sin(a + (s * Math.PI) / 2))}`;
+    return {
+      lit: `M${f(cx)} ${f(cy)}L${tip}L${side(-1)}Z`,
+      shade: `M${f(cx)} ${f(cy)}L${tip}L${side(1)}Z`,
+      litOpacity: long ? '0.85' : '0.5',
+      shadeOpacity: long ? '0.22' : '0.14',
+    };
+  });
+  return { cx, cy, r, inner: f(r * 0.8), ticks, star, hub: f(Math.max(1.6, r * 0.06)), ny: f(cy - r - 7), size: r > 24 ? 11 : 9 };
+};
+const roses = { d: compass(884, 272, 40), p: compass(324, 204, 17) };
 
 /* ------------------------------------------------------------ the projects */
 const points = e.jobs.flatMap((job, j) =>
@@ -141,14 +227,20 @@ const points = e.jobs.flatMap((job, j) =>
 );
 const total = points.length;
 
-const BUOY =
-  '<svg class="buoy" viewBox="0 0 30 30" aria-hidden="true">' +
-  '<path class="flare" d="M13.6 11.2C14.6 7.2 18.6 3.8 24.6 2.4C23.1 7.4 18.6 10.6 13.6 11.2Z"/>' +
-  '<path class="can" d="M6.4 21.6H11.6L14.6 12.2H9.4Z"/>' +
-  '<path class="nun" d="M6.2 21.6H12.4L12.1 10.4Z"/>' +
-  '<circle class="pos" cx="9" cy="24" r="2.3"/></svg>';
-const ANCHOR =
-  '<svg class="anchor" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">' +
+/* An original lighthouse: a cap, a lit lantern, a gallery, a tapering tower
+   with one band, a door and a base. */
+const TOWER =
+  '<svg class="tower" width="26" height="39" viewBox="0 0 24 36" aria-hidden="true">' +
+  '<circle class="halo" cx="12" cy="8.5" r="8"/>' +
+  '<path class="cap" d="M8.2 6.2 12 2.6 15.8 6.2Z"/>' +
+  '<rect class="lamp" x="8.6" y="6.2" width="6.8" height="4.6" rx="1"/>' +
+  '<rect class="deck" x="7" y="10.8" width="10" height="1.8" rx="0.9"/>' +
+  '<path class="body" d="M8.8 12.6H15.2L16.9 31H7.1Z"/>' +
+  '<path class="band" d="M8.3 18.2H15.7L16.1 22.2H7.9Z"/>' +
+  '<rect class="door" x="11" y="26.6" width="2" height="4.4" rx="1"/>' +
+  '<rect class="base" x="5.4" y="31" width="13.2" height="2.6" rx="1.3"/></svg>';
+const anchor = (size: number) =>
+  `<svg class="anc" width="${size}" height="${size}" viewBox="0 0 18 18" fill="none" aria-hidden="true">` +
   '<circle cx="9" cy="3.2" r="1.9" stroke="currentColor" stroke-width="1.4"/>' +
   '<path d="M9 5.1V15.6M5.6 7.6H12.4M3 11.2C3.6 14 6.1 15.6 9 15.6C11.9 15.6 14.4 14 15 11.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
   '<path d="M1.8 12.4 3 11.2 4.2 12.6M16.2 12.4 15 11.2 13.8 12.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -162,133 +254,181 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 <section class="mp" id="work" aria-labelledby="mp-h" data-mp data-status={e.status}>
   <div class="shell">
     <div class="mp-wrap">
+      <div class="xl-stage">
       <div class="mp-glow" aria-hidden="true">
         <Image src={glow} alt="" widths={[480, 736]} sizes="(max-width: 760px) 420px, 560px" quality={88} loading="lazy" />
       </div>
 
       <div class="mp-head rise">
         <h2 class="mp-h2" id="mp-h">{e.heading}</h2>
-        <p class="mp-intro">{e.intro}</p>
+        <p class="xl-legend" aria-hidden="true">
+          {
+            e.jobs.map((job, j) => (
+              <span>
+                <i class={`xl-key co-${cos[j]}`} set:html={TOWER} />
+                <i class={`sw sw-${cos[j]}`} />
+                {e.route.replace('{company}', job.company)}
+              </span>
+            ))
+          }
+        </p>
       </div>
 
-      <div class="mp-frame rise" data-anim-delay="80">
-        <div class="mp-map">
-          <div class="mp-box">
-            {
-              [
-                { c: desk, cls: 'is-desk', w: DW, h: DH },
-                { c: phone, cls: 'is-phone', w: PW, h: PH },
-              ].map(({ c, cls, w, h }) => (
-                <svg class:list={['mp-lines', cls]} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <div class="xl-card rise" data-anim-delay="80">
+        <div class="xl-chart">
+          {
+            [desk, phone].map((c) => {
+              const rose = roses[c.id as 'd' | 'p'];
+              return (
+                <svg class:list={['xl-svg', c.id === 'd' ? 'is-desk' : 'is-phone']} viewBox={`0 0 ${c.w} ${c.h}`} aria-hidden="true">
+                  <defs>
+                    <filter id={`xl-soft-${c.id}`} x="-20%" y="-20%" width="140%" height="140%">
+                      <feGaussianBlur stdDeviation="3" />
+                    </filter>
+                    <filter id={`xl-glow-${c.id}`} x="-30%" y="-30%" width="160%" height="160%">
+                      <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="b" />
+                      <feMerge>
+                        <feMergeNode in="b" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
                   <path class="land" d={c.land} />
-                  <path class="coast" d={c.coast} />
-                  {c.depths.map((dl) => (
-                    <path class="depth" d={dl.d} stroke-opacity={dl.opacity} stroke-dasharray={dl.dash} />
+                  <path class="grid" d={c.grid} />
+                  {c.contours.map((l) => (
+                    <path class="contour" d={l.d} stroke-opacity={l.opacity} />
                   ))}
-                  {cls === 'is-desk' && (
-                    <g class="rose">
-                      <circle cx={rose.cx} cy={rose.cy} r={rose.r} stroke-opacity="0.24" />
-                      <circle cx={rose.cx} cy={rose.cy} r={rose.inner} stroke-opacity="0.12" />
-                      <path d={rose.ticks} stroke-opacity="0.26" />
-                      <path d={rose.needle} fill="#CAF0F8" fill-opacity="0.08" stroke-opacity="0.45" />
-                      <path d={rose.north} fill="#CAF0F8" fill-opacity="0.6" stroke="none" />
-                      <path d={rose.cross} stroke-opacity="0.3" />
-                      <text x={rose.cx} y={rose.ny}>N</text>
-                    </g>
+                  {c.hills.map((d) => (
+                    <path class="contour" d={d} stroke-opacity="0.12" />
+                  ))}
+                  {c.heights.map((ht) => (
+                    <text class="height" x={ht.x} y={ht.y} transform={ht.rotate} dy="3">
+                      {ht.text}
+                    </text>
+                  ))}
+                  {c.id === 'd' && (
+                    <text class="height" x="84" y="318" transform="rotate(-70 84 318)" dy="3">
+                      250
+                    </text>
                   )}
+                  {c.depths.map((l) => (
+                    <path class="depth" d={l.d} stroke-opacity={l.opacity} stroke-dasharray={l.dash} />
+                  ))}
+                  <path class="coast-glow" d={c.coast} filter={`url(#xl-soft-${c.id})`} />
+                  <path class="coast" d={c.coast} />
+                  <g class="rose" filter={`url(#xl-glow-${c.id})`}>
+                    <circle cx={rose.cx} cy={rose.cy} r={rose.r} stroke-opacity="0.34" />
+                    <circle cx={rose.cx} cy={rose.cy} r={rose.inner} stroke-opacity="0.16" />
+                    <path d={rose.ticks} stroke-opacity="0.3" />
+                    {rose.star.map((s) => (
+                      <>
+                        <path class="lit" d={s.lit} fill-opacity={s.litOpacity} />
+                        <path class="shade" d={s.shade} fill-opacity={s.shadeOpacity} />
+                      </>
+                    ))}
+                    <circle class="hub" cx={rose.cx} cy={rose.cy} r={rose.hub} />
+                    <text x={rose.cx} y={rose.ny} font-size={rose.size}>
+                      N
+                    </text>
+                  </g>
                   {c.routes.map((r) => (
                     <path class:list={['rt', `rt-${r.co}`, { 'is-lit': r.co === points[0].co }]} data-co={r.co} d={r.d} />
                   ))}
                 </svg>
-              ))
-            }
+              );
+            })
+          }
 
-            {
-              e.jobs.map((job, j) => {
-                const [dx, dy] = harbourAt(j, false);
-                const [px, py] = harbourAt(j, true);
-                return (
-                  <span class="mp-harb" style={`--x: ${pct(dx, DW)}; --y: ${pct(dy, DH)}; --px: ${pct(px, PW)}; --py: ${pct(py, PH)}`} aria-hidden="true">
-                    <Fragment set:html={ANCHOR} />
-                    <b>{job.company.toUpperCase()}</b>
+          {
+            e.jobs.map((job, j) => {
+              const [dx, dy] = harbourAt(j, false);
+              const [px, py] = harbourAt(j, true);
+              return (
+                <>
+                  <span class="xl-port" style={place(dx - 70, dy, 18, py)} aria-hidden="true">
+                    <span class="tile">
+                      <Fragment set:html={anchor(24)} />
+                      <b>{job.company.toUpperCase()}</b>
+                    </span>
                   </span>
-                );
-              })
-            }
+                  <span class="xl-mark" style={place(dx, dy, px, py)} aria-hidden="true" set:html={anchor(14)} />
+                </>
+              );
+            })
+          }
 
-            <div class="mp-pts" role="group" aria-label={e.chartLabel}>
-              {
-                points.map((p, i) => (
-                  <button
-                    class:list={['mp-pt', `co-${p.co}`, `l-${p.spot[2]}`, `p-${p.spot[5]}`, { 'is-on': i === 0 }]}
-                    type="button"
-                    data-i={i}
-                    data-co={p.co}
-                    data-name={p.title}
-                    style={place(p.spot)}
-                    aria-pressed={i === 0 ? 'true' : 'false'}
-                    aria-label={`${p.title}, ${p.kind.toLowerCase()}, ${p.company}`}
-                  >
-                    <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
-                    <span class="mp-lab" aria-hidden="true"><b>{p.title}</b><span>{p.kind}</span></span>
-                  </button>
-                ))
-              }
-            </div>
-
-            <a class={`mp-pt mp-you l-${youSpot[2]} p-${youSpot[5]}`} href="#contact" style={place(youSpot)}>
-              <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
-              <span class="mp-lab"><b>{e.you}</b><span class="go">{e.cta} <Fragment set:html={GO} /></span></span>
-            </a>
-          </div>
-        </div>
-
-        <aside class="mp-panel" aria-label={e.panelLabel}>
-          <div class="mp-arrows">
-            <button class="mp-arrow" type="button" data-step="-1" aria-label={e.previous} set:html={LEFT} />
-            <button class="mp-arrow" type="button" data-step="1" aria-label={e.next} set:html={RIGHT} />
-          </div>
-          <div class="mp-cards">
+          <div class="xl-pts" role="group" aria-label={e.chartLabel}>
             {
               points.map((p, i) => (
-                <article class="mp-card" data-i={i} hidden={i !== 0}>
-                  <h3 class="mp-name">{p.title}</h3>
-                  <p class="mp-meta">
-                    <span class={`key co-${p.co}`} aria-hidden="true" set:html={BUOY} />
-                    <span class="mp-who">{p.company} · {p.role}</span>
-                    <span class="mp-count">{i + 1} / {total}</span>
-                  </p>
-                  <p class="mp-kind">{p.kind}</p>
-                  <p class="mp-desc">{p.text}</p>
-                  {p.notes && (
-                    <div class="mp-notes">
-                      {p.notes.map((n) => (
-                        <div class="mp-note">
-                          <h4>{n.title}</h4>
-                          <p>{n.text}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {p.tags && <p class="mp-tags">{p.tags}</p>}
-                </article>
+                <button
+                  class:list={['lh', `co-${p.co}`, `l-${p.spot[2]}`, `p-${p.spot[5]}`, { 'is-on': i === 0 }]}
+                  type="button"
+                  data-i={i}
+                  data-co={p.co}
+                  data-name={p.title}
+                  style={place(p.spot[0], p.spot[1], p.spot[3], p.spot[4])}
+                  aria-pressed={i === 0 ? 'true' : 'false'}
+                  aria-label={`${p.title}, ${p.kind.toLowerCase()}, ${p.company}`}
+                >
+                  <Fragment set:html={TOWER} />
+                  <span class="lhl" aria-hidden="true"><b>{p.title}</b><span>{p.kind}</span></span>
+                </button>
               ))
             }
           </div>
+
+          <a
+            class={`lh you l-${youSpot[2]} p-${youSpot[5]}`}
+            href="#contact"
+            style={place(youSpot[0], youSpot[1], youSpot[3], youSpot[4])}
+          >
+            <Fragment set:html={TOWER} />
+            <span class="lhl"><b>{e.you}</b><span class="go">{e.cta} <Fragment set:html={GO} /></span></span>
+          </a>
+        </div>
+
+        <aside class="xl-log" aria-label={e.panelLabel}>
+          <div class="xl-nav">
+            <button class="xl-arrow" type="button" data-step="-1" aria-label={e.previous} set:html={LEFT} />
+            <button class="xl-arrow" type="button" data-step="1" aria-label={e.next} set:html={RIGHT} />
+            <span class="xl-count" data-mp-count>1 / {total}</span>
+          </div>
+          {
+            points.map((p, i) => (
+              <article class="xl-item" data-i={i} hidden={i !== 0}>
+                <div class="xl-id">
+                  <h3 class="xl-name">{p.title}</h3>
+                  <p class="xl-who">
+                    <span class={`xl-key co-${p.co}`} aria-hidden="true" set:html={TOWER} />
+                    <span>{p.company} · {p.role}</span>
+                  </p>
+                  <p class="xl-kind">{p.kind}</p>
+                </div>
+                <p class="xl-desc">{p.text}</p>
+                {p.tags && (
+                  <ul class="xl-tags">
+                    {p.tags.split(' · ').map((tag) => (
+                      <li>{tag}</li>
+                    ))}
+                  </ul>
+                )}
+                {p.notes && (
+                  <div class="xl-notes">
+                    {p.notes.map((n) => (
+                      <div class="xl-note">
+                        <h4>{n.title}</h4>
+                        <p>{n.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
+            ))
+          }
         </aside>
       </div>
+      </div>
 
-      <p class="mp-legend" aria-hidden="true">
-        {
-          e.jobs.map((job, j) => (
-            <span>
-              <i class={`lg-buoy co-${cos[j]}`} set:html={BUOY} />
-              <i class={`sw sw-${cos[j]}`} />
-              {e.route.replace('{company}', job.company)}
-            </span>
-          ))
-        }
-      </p>
       <p class="visually-hidden" aria-live="polite" data-mp-status></p>
     </div>
   </div>
@@ -296,9 +436,10 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 
 <script>
   for (const root of document.querySelectorAll<HTMLElement>('[data-mp]')) {
-    const pts = [...root.querySelectorAll<HTMLButtonElement>('.mp-pts .mp-pt')];
-    const cards = [...root.querySelectorAll<HTMLElement>('.mp-card')];
+    const pts = [...root.querySelectorAll<HTMLButtonElement>('.xl-pts .lh')];
+    const items = [...root.querySelectorAll<HTMLElement>('.xl-item')];
     const routes = [...root.querySelectorAll<SVGPathElement>('.rt')];
+    const count = root.querySelector<HTMLElement>('[data-mp-count]');
     const status = root.querySelector<HTMLElement>('[data-mp-status]');
     const n = pts.length;
     let cur = 0;
@@ -309,9 +450,10 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
         b.classList.toggle('is-on', k === cur);
         b.setAttribute('aria-pressed', String(k === cur));
       });
-      cards.forEach((c, k) => (c.hidden = k !== cur));
+      items.forEach((c, k) => (c.hidden = k !== cur));
       const co = pts[cur].dataset.co;
       for (const r of routes) r.classList.toggle('is-lit', r.dataset.co === co);
+      if (count) count.textContent = `${cur + 1} / ${n}`;
       if (status) {
         status.textContent = (root.dataset.status ?? '')
           .replace('{name}', pts[cur].dataset.name ?? '')
@@ -323,7 +465,7 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 
     pts.forEach((b, i) => {
       b.addEventListener('click', () => show(i));
-      /* arrow keys move along the chart; Home and End jump to the first and last buoy */
+      /* arrow keys move along the chart; Home and End jump to the first and last lighthouse */
       b.addEventListener('keydown', (ev) => {
         const k = ev.key;
         const step = k === 'ArrowRight' || k === 'ArrowDown' ? 1 : k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 0;
@@ -340,10 +482,13 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 </script>
 
 <style is:global>
-  /* Global, not scoped: the buoys are set:html markup, which carries no scope
-     attribute. Every rule starts at .mp, so nothing leaks. */
+  /* Global, not scoped: the lighthouses are set:html markup, which carries no
+     scope attribute. Every rule starts at .mp or an xl- class, so nothing leaks. */
   .mp {
-    --mp-pad: clamp(4.5rem, 9vw, 8rem);
+    --mp-pad: clamp(1.75rem, 4.5svh, 3.5rem);
+    /* the heading's line and the gap under it, and the strip under the chart */
+    --mp-head: calc(clamp(2rem, 1.3rem + 2.2vw, 3rem) * 1.1 + 24px);
+    --mp-strip: 214px;
     position: relative;
     isolation: isolate;
     overflow: clip;
@@ -352,10 +497,15 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     color: #eef4f8;
   }
 
-  /* the layout follows this box's width, not the window's */
+  /* The chart is 1152px wide at most, so the shell is that plus its gutters.
+     The layout follows this box's width, not the window's. */
+  .mp > .shell {
+    max-width: calc(1152px + 2 * var(--gutter));
+    container: mp / inline-size;
+  }
+
   .mp-wrap {
     position: relative;
-    container: mp / inline-size;
   }
 
   .mp button {
@@ -364,18 +514,24 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     cursor: pointer;
   }
 
-  /* The light: a photograph of a lit sphere's edge, mirrored so it rises behind
-     the project panel. It sits under everything in the section, runs its full
-     height, and fades out at the top and bottom so no edge shows. */
+  /* The light: a photograph of a lit sphere's edge, rising behind the right
+     part of the card, as it rose behind the old project panel. It sits under
+     everything in the section and runs its full height. It fades out on all
+     four sides, so no edge of the photograph shows: on a wide screen its right
+     side ends well before the window does. */
   .mp-glow {
+    --fade-y: linear-gradient(to bottom, transparent 0, #000 15%, #000 84%, transparent 100%);
+    --fade-x: linear-gradient(to right, transparent 0, #000 18%, #000 52%, transparent 96%);
     position: absolute;
     z-index: -1;
     inset-block: calc(var(--mp-pad) * -1);
-    inset-inline-end: -200px;
+    inset-inline-end: -120px;
     aspect-ratio: 736 / 1408;
     pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 15%, #000 84%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 15%, #000 84%, transparent 100%);
+    -webkit-mask-image: var(--fade-y), var(--fade-x);
+    -webkit-mask-composite: source-in;
+    mask-image: var(--fade-y), var(--fade-x);
+    mask-composite: intersect;
   }
 
   .mp-glow img {
@@ -387,8 +543,25 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     opacity: 0.92;
   }
 
+  /* The heading, the key, the card. On a computer, the chart takes what is
+     left of the screen's height once the padding, the heading and the strip
+     have theirs, and its width follows from that, so the section fits on one
+     screen. It never gets narrower than 760px, where its labels would meet. */
+  .xl-stage {
+    position: relative;
+    max-inline-size: max(760px, calc((100vh - 2 * var(--mp-pad) - var(--mp-head) - var(--mp-strip) - 4px) * 1152 / 560));
+    max-inline-size: max(760px, calc((100svh - 2 * var(--mp-pad) - var(--mp-head) - var(--mp-strip) - 4px) * 1152 / 560));
+    margin-inline: auto;
+  }
+
+  /* the heading on the left, the key to the routes on the right */
   .mp-head {
-    margin-block-end: 40px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 32px;
+    margin-block-end: 24px;
   }
 
   .mp-h2 {
@@ -400,356 +573,537 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     color: #eef4f8;
   }
 
-  .mp-intro {
-    margin: 12px 0 0;
-    font-size: 17px;
-    line-height: 1.7;
-    color: var(--ink-muted);
-  }
-
-  /* the card: the chart, then the picked project */
-  .mp-frame {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    border: 1px solid rgb(var(--frost-ch) / 0.12);
-    border-radius: 24px;
-    overflow: hidden;
-    box-shadow: 0 32px 80px -24px rgb(var(--void-ch) / 0.7);
-  }
-
-  /* the chart's paper: night water and a faint grid */
-  .mp-map {
+  /* ------------------------------------------------------------ the card */
+  .xl-card {
     position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 28px 32px;
     overflow: hidden;
-    background: #030b20;
+    container: xlcard / inline-size;
+    border: 1px solid rgb(var(--frost-ch) / 0.15);
+    border-radius: 28px;
+    /* frosted glass, as clear as the old project panel, so the light behind
+       it shows through */
+    background: linear-gradient(180deg, rgb(7 22 52 / 0.66) 0, rgb(var(--panel-ch) / 0.74) 42%, rgb(var(--panel-ch) / 0.78) 100%);
+    -webkit-backdrop-filter: blur(26px) saturate(1.2);
+    backdrop-filter: blur(26px) saturate(1.2);
+    box-shadow:
+      0 44px 110px -30px rgb(0 0 0 / 0.8),
+      inset 0 1px 0 rgb(var(--frost-ch) / 0.1);
   }
 
-  .mp-map::before {
+  /* the card's top edge catches the light, brightest on the right, where the
+     light rises */
+  .xl-card::before {
     content: '';
     position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(rgb(var(--frost-ch) / 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--frost-ch) / 0.035) 1px, transparent 1px);
-    background-size: 80px 80px;
-    background-position: -1px -1px;
+    z-index: 5;
+    inset-inline: 8% 4%;
+    inset-block-start: 0;
+    block-size: 1.5px;
+    background: linear-gradient(
+      90deg,
+      rgb(var(--frost-ch) / 0) 0,
+      rgb(var(--frost-ch) / 0.3) 40%,
+      rgb(var(--frost-ch) / 0.85) 74%,
+      rgb(var(--frost-ch) / 0) 100%
+    );
+    box-shadow: 0 0 12px 1px rgb(var(--ring-ch) / 0.5);
     pointer-events: none;
   }
 
-  .mp-box {
-    position: relative;
-    inline-size: 100%;
-    max-inline-size: 600px;
-    aspect-ratio: 720 / 520;
+  .xl-card::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    inset-inline: 0;
+    inset-block-start: 0;
+    block-size: 220px;
+    background: radial-gradient(50% 100% at 74% 0, rgb(var(--ring-ch) / 0.12), rgb(var(--ring-ch) / 0));
+    pointer-events: none;
   }
 
-  .mp-lines {
+  @media (prefers-reduced-transparency: reduce) {
+    .xl-card {
+      background: var(--panel);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  /* ------------------------------------------------------------ the chart */
+  .xl-chart {
+    position: relative;
+    z-index: 1;
+    aspect-ratio: 1152 / 560;
+    container: xlc / inline-size;
+  }
+
+  .xl-svg {
     position: absolute;
     inset: 0;
     inline-size: 100%;
-    max-inline-size: none;
     block-size: 100%;
-    overflow: visible;
-    fill: none;
+    overflow: hidden;
   }
 
-  .mp-lines.is-phone {
+  .xl-svg.is-phone {
     display: none;
   }
 
-  .mp-lines .land {
-    fill: #061430;
+  .xl-svg .land {
+    fill: #061532;
   }
 
-  .mp-lines .coast {
+  .xl-svg .grid {
+    fill: none;
     stroke: var(--frost);
-    stroke-opacity: 0.42;
-    stroke-width: 1.2;
+    stroke-opacity: 0.05;
   }
 
-  .mp-lines .depth {
-    stroke: var(--ring);
-    stroke-width: 1;
-  }
-
-  .mp-lines .rose {
+  .xl-svg .contour {
+    fill: none;
     stroke: var(--frost);
   }
 
-  .mp-lines .rose text {
+  .xl-svg .height {
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-anchor: middle;
     fill: var(--frost);
-    fill-opacity: 0.75;
+    fill-opacity: 0.34;
+    stroke: #061532;
+    stroke-width: 4px;
+    paint-order: stroke;
+  }
+
+  .xl-svg .depth {
+    fill: none;
+    stroke: var(--ring);
+  }
+
+  .xl-svg .coast-glow {
+    fill: none;
+    stroke: var(--ring);
+    stroke-opacity: 0.35;
+    stroke-width: 5;
+  }
+
+  .xl-svg .coast {
+    fill: none;
+    stroke: var(--frost);
+    stroke-opacity: 0.7;
+    stroke-width: 1.3;
+  }
+
+  .xl-svg .rose {
+    fill: none;
+    stroke: var(--frost);
+  }
+
+  .xl-svg .rose .lit {
+    fill: var(--frost);
     stroke: none;
-    font-family: var(--font-sans);
-    font-size: 10px;
+  }
+
+  .xl-svg .rose .shade {
+    fill: var(--ring);
+    stroke-opacity: 0.5;
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+  }
+
+  .xl-svg .rose .hub {
+    fill: var(--void);
+    stroke-opacity: 0.7;
+  }
+
+  .xl-svg .rose text {
+    font-family: inherit;
     font-weight: 700;
     letter-spacing: 1px;
     text-anchor: middle;
+    fill: var(--frost);
+    fill-opacity: 0.85;
+    stroke: none;
   }
 
-  /* the routes: the picked buoy's company is lit, the other is dim */
+  /* the routes: Aidodev dashed in the ring's blue, Activiity dotted in frost */
   .mp .rt {
+    fill: none;
     stroke-linecap: round;
-    opacity: 0.38;
+    opacity: 0.5;
     transition: opacity 0.5s ease;
+  }
+
+  .mp .rt-a {
+    stroke: var(--ring);
+    stroke-width: 1.8;
+    stroke-dasharray: 7 6;
+  }
+
+  .mp .rt-b {
+    stroke: var(--frost);
+    stroke-width: 2.6;
+    stroke-dasharray: 0.1 7;
   }
 
   .mp .rt.is-lit {
     opacity: 1;
   }
 
-  .mp .rt-a {
-    stroke: var(--ring);
-    stroke-width: 1.6;
-    stroke-dasharray: 7 6;
+  .mp .rt-a.is-lit {
+    filter: drop-shadow(0 0 3px rgb(var(--ring-ch) / 0.7));
   }
 
-  .mp .rt-b {
-    stroke: var(--frost);
-    stroke-width: 2.4;
-    stroke-dasharray: 0.1 7;
+  .mp .rt-b.is-lit {
+    filter: drop-shadow(0 0 3px rgb(var(--frost-ch) / 0.55));
   }
 
-  /* the harbours: an anchor and the company's name, on the land */
-  .mp-harb {
+  /* harbours: a glass tile on the land, and a ring on the coast where the route leaves */
+  .xl-port,
+  .xl-mark,
+  .mp .lh {
     position: absolute;
     left: var(--x);
     top: var(--y);
+  }
+
+  .xl-port {
     z-index: 2;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .xl-port .tile {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
-    transform: translate(-9px, -50%);
+    justify-content: center;
+    gap: 7px;
+    inline-size: clamp(62px, 6.6cqi, 76px);
+    block-size: clamp(60px, 6.25cqi, 72px);
+    box-sizing: border-box;
+    border: 1px solid rgb(var(--frost-ch) / 0.24);
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgb(10 30 66 / 0.78), rgb(4 14 36 / 0.82));
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 1px 0 rgb(var(--frost-ch) / 0.14),
+      0 10px 26px rgb(0 0 0 / 0.45);
+    color: var(--frost);
+  }
+
+  .xl-port .anc {
+    filter: drop-shadow(0 0 5px rgb(var(--ring-ch) / 0.6));
+  }
+
+  .xl-port b {
+    font-size: clamp(9px, 0.91cqi, 10.5px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    color: #eef4f8;
+  }
+
+  .xl-mark {
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    inline-size: 26px;
+    block-size: 26px;
+    margin: -13px 0 0 -13px;
+    box-sizing: border-box;
+    border: 1px solid rgb(var(--frost-ch) / 0.55);
+    border-radius: 50%;
+    background: var(--panel);
+    box-shadow: 0 0 12px rgb(var(--ring-ch) / 0.45);
     color: var(--frost);
     pointer-events: none;
   }
 
-  .mp-harb b {
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    color: var(--frost);
-    text-shadow: 0 0 6px var(--void);
-  }
-
-  .mp-harb .anchor {
-    flex: none;
-    max-inline-size: none;
-    padding: 3px;
-    border-radius: 6px;
-    background: var(--void);
-    box-shadow: 0 0 0 1px rgb(var(--frost-ch) / 0.35);
-  }
-
-  /* the buoys */
-  .mp-pt {
-    position: absolute;
-    left: var(--x);
-    top: var(--y);
+  /* ------------------------------------------------------------ the lighthouses */
+  .mp .lh {
     z-index: 3;
+    display: block;
     inline-size: 44px;
     block-size: 44px;
     margin: -22px 0 0 -22px;
     padding: 0;
     border: 0;
     background: none;
+    color: #eef4f8;
+    font-family: inherit;
     text-decoration: none;
+    cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
 
-  .mp-pt:focus-visible {
+  .mp .lh:focus-visible {
     outline: 2px solid var(--ring);
-    outline-offset: 2px;
-    border-radius: 12px;
+    outline-offset: 4px;
+    border-radius: 14px;
   }
 
-  /* the site's global rule caps every svg at its box's width; the buoys sit
-     on boxes narrower than themselves, so they opt out */
-  .mp .buoy {
-    position: absolute;
-    left: calc(50% - 10.8px);
-    top: calc(50% - 28.8px);
-    inline-size: 36px;
-    block-size: 36px;
-    max-inline-size: none;
-    overflow: visible;
-  }
-
-  .mp .buoy .can,
-  .mp .buoy .nun {
+  .mp .tower .halo {
     fill: var(--ring);
-  }
-
-  .mp .co-b .buoy .can,
-  .mp .co-a .buoy .nun,
-  .mp .mp-you .buoy .nun {
-    display: none;
-  }
-
-  .mp .co-b .buoy .nun {
-    fill: var(--frost);
-  }
-
-  .mp .buoy .pos {
-    fill: var(--void);
-    stroke: #eef4f8;
-    stroke-width: 1.4;
-  }
-
-  .mp .buoy .flare {
-    fill: var(--ring);
-    opacity: 0.62;
+    opacity: 0.16;
     transition: opacity 0.3s ease;
   }
 
-  .mp .co-b .buoy .flare {
+  .mp .tower .cap,
+  .mp .tower .deck {
     fill: var(--frost);
   }
 
-  .mp-pt:hover .buoy .flare {
-    opacity: 0.9;
+  .mp .tower .lamp {
+    fill: var(--ring);
   }
 
-  .mp-pt.is-on .buoy .flare {
-    opacity: 1;
-    filter: drop-shadow(0 0 5px rgb(var(--ring-ch) / 0.9));
-    animation: mp-flash 5s linear infinite;
-  }
-
-  .mp-pt.co-b.is-on .buoy .flare {
-    filter: drop-shadow(0 0 5px rgb(var(--frost-ch) / 0.85));
-  }
-
-  /* the ring of light on the water, under the picked buoy */
-  .mp-pt::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    inline-size: 56px;
-    block-size: 18px;
-    margin: -9px 0 0 -28px;
-    box-sizing: border-box;
-    border-radius: 50%;
-    border: 1.5px solid var(--ring);
-    box-shadow: 0 0 14px rgb(var(--ring-ch) / 0.55), inset 0 0 8px rgb(var(--ring-ch) / 0.35);
-    opacity: 0;
-    transform: scale(0.6);
-    transition: opacity 0.35s ease, transform 0.5s var(--ease-out-quint);
-    pointer-events: none;
-  }
-
-  .mp-pt.co-b::before {
-    border-color: var(--frost);
-    box-shadow: 0 0 14px rgb(var(--frost-ch) / 0.45), inset 0 0 8px rgb(var(--frost-ch) / 0.3);
-  }
-
-  .mp-pt.is-on::before {
-    opacity: 1;
-    transform: scale(1);
-    animation: mp-ring 5s linear infinite;
-  }
-
-  /* a light that flashes twice every five seconds: Fl(2) 5s on a chart */
-  @keyframes mp-flash {
-    0%, 100% { opacity: 0.6; }
-    4% { opacity: 1; }
-    9% { opacity: 0.6; }
-    14% { opacity: 1; }
-    19% { opacity: 0.6; }
-  }
-
-  @keyframes mp-ring {
-    0%, 100% { opacity: 0.55; }
-    4% { opacity: 1; }
-    9% { opacity: 0.55; }
-    14% { opacity: 1; }
-    19% { opacity: 0.55; }
-  }
-
-  /* the visitor's buoy: unlit and dashed */
-  .mp-you .buoy .can {
-    fill: rgb(var(--frost-ch) / 0.08);
+  .mp .tower .body {
+    fill: #06183a;
     stroke: var(--frost);
-    stroke-width: 1.3;
-    stroke-dasharray: 2.2 2;
+    stroke-width: 1.1;
     stroke-linejoin: round;
   }
 
-  .mp-you .buoy .flare {
+  .mp .tower .band {
+    fill: var(--ring);
+    opacity: 0.55;
+  }
+
+  .mp .tower .door {
+    fill: var(--frost);
+    opacity: 0.7;
+  }
+
+  .mp .tower .base {
+    fill: var(--frost);
+    opacity: 0.85;
+  }
+
+  .mp .co-b .tower .halo,
+  .mp .co-b .tower .lamp,
+  .mp .co-b .tower .band {
+    fill: var(--frost);
+  }
+
+  .mp .lh .tower {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 50%;
+    inline-size: 26px;
+    block-size: 39px;
+    margin: -21px 0 0 -13px;
+    overflow: visible;
+    filter: drop-shadow(0 0 4px rgb(var(--ring-ch) / 0.55));
+    transition: filter 0.3s ease;
+  }
+
+  .mp .lh.co-b .tower {
+    filter: drop-shadow(0 0 4px rgb(var(--frost-ch) / 0.45));
+  }
+
+  .mp .lh:hover .tower .halo {
+    opacity: 0.32;
+  }
+
+  .mp .lh.is-on .tower {
+    filter: drop-shadow(0 0 7px rgb(var(--ring-ch) / 0.95));
+  }
+
+  .mp .lh.co-b.is-on .tower {
+    filter: drop-shadow(0 0 7px rgb(var(--frost-ch) / 0.85));
+  }
+
+  .mp .lh.is-on .tower .halo {
+    opacity: 0.5;
+  }
+
+  .mp .lh.is-on .tower .lamp {
+    fill: #fff;
+  }
+
+  /* rings of light under the picked lighthouse */
+  .mp .lh::before,
+  .mp .lh::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    top: 50%;
+    box-sizing: border-box;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mp .lh::before {
+    inline-size: 70px;
+    block-size: 70px;
+    margin: -35px 0 0 -35px;
+    border: 1.5px solid rgb(var(--ring-ch) / 0.62);
+    background: radial-gradient(circle, rgb(var(--ring-ch) / 0.3) 0, rgb(var(--ring-ch) / 0.1) 46%, rgb(var(--ring-ch) / 0) 70%);
+    box-shadow:
+      0 0 18px rgb(var(--ring-ch) / 0.35),
+      inset 0 0 14px rgb(var(--ring-ch) / 0.25);
+    transform: scale(0.6);
+    transition:
+      opacity 0.35s ease,
+      transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mp .lh::after {
+    inline-size: 98px;
+    block-size: 98px;
+    margin: -49px 0 0 -49px;
+    border: 1px solid rgb(var(--ring-ch) / 0.32);
+  }
+
+  .mp .lh.co-b::before {
+    border-color: rgb(var(--frost-ch) / 0.6);
+    background: radial-gradient(circle, rgb(var(--frost-ch) / 0.24) 0, rgb(var(--frost-ch) / 0.08) 46%, rgb(var(--frost-ch) / 0) 70%);
+    box-shadow:
+      0 0 18px rgb(var(--frost-ch) / 0.28),
+      inset 0 0 14px rgb(var(--frost-ch) / 0.2);
+  }
+
+  .mp .lh.co-b::after {
+    border-color: rgb(var(--frost-ch) / 0.3);
+  }
+
+  .mp .lh.is-on::before {
+    opacity: 1;
+    transform: none;
+  }
+
+  .mp .lh.is-on::after {
+    animation: xl-ping 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  @keyframes xl-ping {
+    0% {
+      transform: scale(0.7);
+      opacity: 0.9;
+    }
+    70% {
+      opacity: 0;
+    }
+    100% {
+      transform: scale(1.15);
+      opacity: 0;
+    }
+  }
+
+  /* the visitor's lighthouse: drawn, not built yet */
+  .mp .lh.you .tower {
+    filter: none;
+  }
+
+  .mp .you .tower .halo,
+  .mp .you .tower .band,
+  .mp .you .tower .door {
     display: none;
   }
 
-  .mp-you .buoy .pos {
+  .mp .you .tower .body,
+  .mp .you .tower .cap,
+  .mp .you .tower .lamp,
+  .mp .you .tower .deck,
+  .mp .you .tower .base {
+    fill: rgb(var(--frost-ch) / 0.05);
     stroke: var(--frost);
-    stroke-dasharray: 2 1.6;
+    stroke-opacity: 0.8;
+    stroke-width: 1;
+    stroke-dasharray: 2 1.8;
   }
 
-  .mp-you:hover .buoy .can {
+  .mp .lh.you::before {
+    opacity: 0.6;
+    transform: none;
+    inline-size: 58px;
+    block-size: 16px;
+    margin: 12px 0 0 -29px;
+    border: 1.2px dashed rgb(var(--frost-ch) / 0.6);
+    background: none;
+    box-shadow: none;
+  }
+
+  .mp .lh.you::after {
+    display: none;
+  }
+
+  .mp .lh.you:hover .tower .body,
+  .mp .lh.you:hover .tower .cap,
+  .mp .lh.you:hover .tower .lamp {
     stroke: var(--ring);
     stroke-dasharray: none;
   }
 
-  .mp-you::before {
-    opacity: 0.5;
-    transform: none;
-    border-style: dashed;
-    border-color: rgb(var(--frost-ch) / 0.6);
-    box-shadow: none;
-  }
-
-  .mp-you:hover::before {
-    opacity: 1;
-    border-color: var(--ring);
-  }
-
   /* labels: the name, then what it is */
-  .mp-lab {
+  .mp .lhl {
     position: absolute;
+    z-index: 2;
+    left: 50%;
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    align-items: center;
+    gap: 2px;
     white-space: nowrap;
-    line-height: 1.3;
-    text-shadow: 0 0 3px var(--void), 0 0 6px var(--void), 0 0 10px var(--void);
+    line-height: 1.25;
+    text-align: center;
+    transform: translateX(-50%);
+    text-shadow:
+      0 0 4px var(--panel),
+      0 0 10px var(--panel),
+      0 0 16px var(--panel);
   }
 
-  .mp-lab b {
-    font-size: 14.5px;
+  .mp .lhl b {
+    font-size: clamp(15px, 1.432cqi, 16.5px);
     font-weight: 600;
-    color: #dde9f2;
-  }
-
-  .mp-lab > span {
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--ink-muted);
-  }
-
-  .mp-pt.is-on .mp-lab b,
-  .mp-pt:hover .mp-lab b {
-    color: var(--ink);
-    font-weight: 700;
-  }
-
-  .mp-pt.is-on .mp-lab > span {
-    color: #cfdde8;
-  }
-
-  .mp-you .mp-lab b {
-    font-weight: 700;
     color: #eef4f8;
   }
 
-  .mp-you .mp-lab .go {
+  .mp .lhl > span {
+    font-size: clamp(13px, 1.215cqi, 14px);
+    font-weight: 500;
+    color: #a9c9de;
+  }
+
+  .mp .lh.is-on .lhl b,
+  .mp .lh:hover .lhl b {
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .mp .lh.is-on .lhl > span {
+    color: #d3e1eb;
+  }
+
+  .mp .l-t .lhl {
+    bottom: calc(50% + 33px);
+  }
+
+  .mp .l-b .lhl {
+    top: calc(50% + 24px);
+  }
+
+  .mp .you.l-b .lhl {
+    top: calc(50% + 30px);
+  }
+
+  .mp .you .lhl b {
+    font-weight: 700;
+  }
+
+  .mp .you .lhl .go {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--ring);
     text-decoration: underline;
@@ -757,138 +1111,68 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     text-underline-offset: 4px;
   }
 
-  .mp-you .mp-lab .go svg {
+  .mp .you .lhl .go svg {
     flex: none;
-    max-inline-size: none;
   }
 
-  .mp-you:hover .mp-lab .go {
+  .mp .you:hover .lhl .go {
     color: var(--frost);
   }
 
-  /* the panel: the picked project, on frosted glass, so the light behind it
-     shows through softly */
-  .mp-panel {
+  /* ------------------------------------------------------------ the strip under the chart */
+  .xl-log {
     position: relative;
-    padding: 28px;
-    border-block-start: 1px solid rgb(var(--frost-ch) / 0.1);
-    background: rgb(3 11 32 / 0.74);
-    -webkit-backdrop-filter: blur(28px) saturate(1.15);
-    backdrop-filter: blur(28px) saturate(1.15);
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    .mp-panel {
-      background: #030b20;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-  }
-
-  .mp-arrows {
-    position: absolute;
-    inset-block-start: 28px;
-    inset-inline-end: 28px;
     z-index: 1;
-    display: flex;
-    gap: 8px;
+    min-block-size: var(--mp-strip);
+    padding: 24px 28px;
+    box-sizing: border-box;
+    border-block-start: 1px solid rgb(var(--frost-ch) / 0.12);
+    background: rgb(5 18 44 / 0.3);
   }
 
-  .mp-arrow {
+  /* who and what on the left; the description and its tools beside it; any
+     notes under both */
+  .xl-item {
     display: grid;
-    place-items: center;
-    inline-size: 44px;
-    block-size: 44px;
-    padding: 0;
-    border-radius: var(--radius-pill);
-    border: 1px solid rgb(var(--frost-ch) / 0.32);
-    background: rgb(var(--void-ch) / 0.6);
-    transition: border-color 0.2s ease, background-color 0.2s ease;
+    grid-template-columns: clamp(210px, 24cqi, 260px) minmax(0, 1fr) clamp(190px, 21cqi, 240px);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(24px, 3cqi, 36px);
   }
 
-  .mp-arrow svg {
-    max-inline-size: none;
+  .xl-item[hidden] {
+    display: none;
   }
 
-  .mp-arrow:hover {
-    border-color: rgb(var(--frost-ch) / 0.75);
-    background: rgb(var(--frost-ch) / 0.08);
+  /* room under the name for the arrows, which sit at the strip's bottom left */
+  .xl-id {
+    grid-row: 1 / span 2;
+    padding-block-end: 52px;
   }
 
-  .mp-arrow:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 3px;
-  }
-
-  /* every card sits in the same cell, so the panel can keep the tallest one's height */
-  .mp-cards {
-    display: grid;
-  }
-
-  .mp-card {
-    grid-area: 1 / 1;
-  }
-
-  .mp-name {
-    display: flex;
-    align-items: center;
-    min-block-size: 44px;
+  .xl-name {
     margin: 0;
-    padding-inline-end: 104px;
-    font-size: 30px;
+    font-size: 28px;
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.02em;
-    color: var(--ink);
+    color: #fff;
     text-wrap: balance;
   }
 
-  .mp-meta {
+  .xl-who {
     display: flex;
     align-items: center;
     gap: 9px;
-    margin: 10px 0 0;
-    font-size: 15px;
+    margin: 8px 0 0;
+    font-size: 14.5px;
     font-weight: 600;
     line-height: 1.5;
-    color: var(--ink-muted);
+    color: #a9c9de;
   }
 
-  .mp-meta .key {
-    position: relative;
-    flex: none;
-    inline-size: 14px;
-    block-size: 20px;
-  }
-
-  .mp-meta .buoy,
-  .mp-legend .buoy {
-    left: -2px;
-    top: -8px;
-    inline-size: 24px;
-    block-size: 24px;
-  }
-
-  .mp-meta .buoy .flare,
-  .mp-legend .buoy .flare {
-    opacity: 1;
-  }
-
-  .mp-who {
-    flex: 1;
-  }
-
-  .mp-count {
-    font-size: 13px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink-muted);
-  }
-
-  /* what it is: shown here only where the phone chart leaves it out */
-  .mp-kind {
+  .xl-kind {
     display: none;
-    margin: 10px 0 0;
+    margin: 6px 0 0;
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.12em;
@@ -896,315 +1180,435 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     color: var(--ink-muted);
   }
 
-  .mp-desc {
-    margin: 12px 0 0;
+  .xl-nav {
+    position: absolute;
+    inset-inline-start: 28px;
+    inset-block-end: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .xl-arrow {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border: 1px solid rgb(var(--frost-ch) / 0.32);
+    border-radius: 999px;
+    background: rgb(var(--void-ch) / 0.6);
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .xl-arrow:hover {
+    border-color: rgb(var(--frost-ch) / 0.75);
+    background: rgb(var(--frost-ch) / 0.08);
+  }
+
+  .xl-arrow:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .xl-count {
+    margin-inline-start: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+
+  .xl-desc {
+    margin: 2px 0 0;
     font-size: 16px;
-    line-height: 1.65;
-    color: #cfdde8;
+    line-height: 1.55;
+    color: #dbe7f0;
     text-wrap: pretty;
   }
 
-  .mp-note {
-    margin-block-start: 14px;
-    padding-block-start: 12px;
-    border-block-start: 1px solid rgb(var(--frost-ch) / 0.1);
+  .xl-notes {
+    grid-column: 2 / 4;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
   }
 
-  .mp-note h4 {
+  .xl-note {
+    margin-block-start: 12px;
+    padding-block-start: 12px;
+    border-block-start: 1px solid rgb(var(--frost-ch) / 0.12);
+  }
+
+  .xl-note h4 {
     margin: 0;
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 700;
     line-height: 1.5;
     color: #eef4f8;
   }
 
-  .mp-note p {
-    margin: 3px 0 0;
-    font-size: 14.5px;
-    line-height: 1.6;
+  .xl-note p {
+    margin: 2px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
     color: #cfdde8;
     text-wrap: pretty;
   }
 
-  .mp-tags {
-    margin: 14px 0 0;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.6;
-    color: var(--ink-muted);
+  .xl-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 8px;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
   }
 
-  /* the key, under the card: each buoy shape with its route */
-  .mp-legend {
+  .xl-tags li {
+    padding: 6px 12px;
+    border: 1px solid rgb(var(--frost-ch) / 0.2);
+    border-radius: 999px;
+    background: rgb(var(--frost-ch) / 0.05);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #dbe7f0;
+  }
+
+  /* small keys: each company's lighthouse */
+  .xl-key {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    inline-size: 14px;
+    block-size: 21px;
+  }
+
+  .mp .xl-key .tower {
+    position: absolute;
+    inset: 0;
+    inline-size: 14px;
+    block-size: 21px;
+    overflow: visible;
+  }
+
+  .xl-key.co-a .tower {
+    filter: drop-shadow(0 0 3px rgb(var(--ring-ch) / 0.7));
+  }
+
+  .xl-key.co-b .tower {
+    filter: drop-shadow(0 0 3px rgb(var(--frost-ch) / 0.6));
+  }
+
+  .xl-legend {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px 24px;
-    margin: 16px 0 0;
-    font-size: 13px;
+    gap: 8px 28px;
+    margin: 0 0 6px;
+    font-size: 14px;
     font-weight: 600;
-    line-height: 20px;
+    line-height: 22px;
     color: var(--ink-muted);
   }
 
-  .mp-legend span {
+  .xl-legend > span {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-  }
-
-  .mp-legend .lg-buoy {
-    position: relative;
-    display: inline-block;
-    inline-size: 14px;
-    block-size: 20px;
+    gap: 10px;
   }
 
   .mp .sw {
     display: inline-block;
-    inline-size: 26px;
+    inline-size: 28px;
     block-size: 0;
-    border-block-start: 1.6px dashed var(--ring);
+    border-block-start: 1.8px dashed var(--ring);
   }
 
   .mp .sw-b {
-    border-block-start: 2.4px dotted var(--frost);
+    border-block-start: 2.6px dotted var(--frost);
   }
 
-  /* WHICH LAYOUT, by the width of this section's content box. The computer
-     chart needs a box about 560px wide or more, or its labels meet. So:
-     - 1000px and wider: the chart and the panel side by side;
-     - 640 to 999px: the computer chart, with the panel under it;
-     - under 640px: the phone chart, with the panel under it. */
-
-  /* label sides on the computer chart */
-  @container mp (min-width: 640px) {
-    .mp .l-t .mp-lab {
-      bottom: calc(50% + 32px);
-      left: 50%;
-      transform: translateX(-50%);
-      align-items: center;
-      text-align: center;
-    }
-
-    .mp .l-b .mp-lab {
-      top: calc(50% + 10px);
-      left: 50%;
-      transform: translateX(-50%);
-      align-items: center;
-      text-align: center;
-    }
-
-    .mp .l-r .mp-lab {
-      top: 50%;
-      left: calc(50% + 27px);
-      transform: translateY(-50%);
-      text-align: left;
-    }
-
-    .mp .l-l .mp-lab {
-      top: 50%;
-      right: calc(50% + 10px);
-      transform: translateY(-50%);
-      align-items: flex-end;
-      text-align: right;
-    }
-  }
-
-  /* side by side. Every card keeps its room here, so the card's height never
-     jumps when another project is picked. */
-  @container mp (min-width: 1000px) {
-    .mp-frame {
-      grid-template-columns: minmax(0, 1fr) 360px;
-    }
-
-    .mp-panel {
-      border-block-start: 0;
-      border-inline-start: 1px solid rgb(var(--frost-ch) / 0.1);
-    }
-
-    .mp-card[hidden] {
-      display: block;
-      visibility: hidden;
-    }
-  }
-
-  /* the phone chart: names only on the chart, and what each one is in the panel */
-  @container mp (max-width: 639.98px) {
-    .mp-map {
-      padding: 16px 8px 18px;
-    }
-
-    .mp-box {
-      max-inline-size: 440px;
-      aspect-ratio: 358 / 360;
-    }
-
-    .mp-lines.is-desk {
+  /* WHICH LAYOUT, by the width of the card and of this section's content box:
+     - a card 1040px and wider: the computer chart, with each project's name
+       and kind;
+     - a card under 1040px: names only (the kind moves to the strip), so the
+       labels keep a readable size and never meet;
+     - a content box 760px and narrower: the phone chart. */
+  @container xlcard (max-width: 1039.98px) {
+    .mp .lh:not(.you) .lhl > span {
       display: none;
     }
 
-    .mp-lines.is-phone {
+    .mp .lhl b {
+      font-size: clamp(14px, 1.45cqi, 16px);
+    }
+
+    .xl-kind {
       display: block;
     }
+  }
 
-    .mp-harb {
-      left: var(--px);
-      top: var(--py);
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 3px;
-      transform: translate(-9px, -12px);
+  /* A short window (a laptop, once the browser has its bars): a smaller
+     heading, less padding and a tighter strip, so the chart keeps more of the
+     height. */
+  @media (min-width: 761px) and (max-height: 780px) {
+    .mp {
+      --mp-pad: 20px;
+      --mp-head: calc(2.25rem * 1.1 + 16px);
+      --mp-strip: 196px;
     }
 
-    .mp-harb b {
-      font-size: 9.5px;
-      letter-spacing: 0.14em;
+    .mp-h2 {
+      font-size: 2.25rem;
     }
 
-    .mp-pt {
-      left: var(--px);
-      top: var(--py);
+    .mp-head {
+      margin-block-end: 16px;
     }
 
-    .mp .buoy {
-      left: calc(50% - 9.6px);
-      top: calc(50% - 25.6px);
-      inline-size: 32px;
-      block-size: 32px;
+    .xl-log {
+      padding: 18px 24px;
     }
 
-    .mp-pt::before {
-      inline-size: 48px;
-      block-size: 16px;
-      margin: -8px 0 0 -24px;
+    .xl-nav {
+      inset-inline-start: 24px;
+      inset-block-end: 18px;
     }
 
-    .mp-lab b,
-    .mp-you .mp-lab b {
-      font-size: 13.5px;
+    .xl-name {
+      font-size: 25px;
+    }
+  }
+
+  @container mp (max-width: 760px) {
+    .mp-head {
+      margin-block-end: 16px;
     }
 
-    .mp-pt:not(.mp-you) .mp-lab > span {
+    /* each route starts at its company's tile, so a phone does without the key */
+    .xl-legend {
       display: none;
     }
 
-    .mp .p-t .mp-lab {
-      bottom: calc(50% + 27px);
-      left: 50%;
-      transform: translateX(-50%);
-      align-items: center;
-      text-align: center;
+    /* the chart is taller than wide here, so the height sets the width only
+       on a tall, wide screen (a tablet); a phone keeps its full width */
+    .xl-stage {
+      max-inline-size: min(560px, max(340px, calc((100svh - 470px) * 358 / 450)));
     }
 
-    .mp .p-b .mp-lab {
-      top: calc(50% + 8px);
-      left: 50%;
-      transform: translateX(-50%);
-      align-items: center;
-      text-align: center;
-    }
-
-    .mp .p-l .mp-lab {
-      top: 50%;
-      right: calc(50% + 9px);
-      transform: translateY(-50%);
-      align-items: flex-end;
-      text-align: right;
-    }
-
-    .mp .p-r .mp-lab {
-      top: 50%;
-      left: calc(50% + 20px);
-      transform: translateY(-50%);
-      align-items: flex-start;
-      text-align: left;
-    }
-
-    .mp-panel {
-      padding: 20px 18px 22px;
-    }
-
-    .mp-arrows {
-      inset-block-start: 20px;
-      inset-inline-end: 18px;
-    }
-
-    .mp-name {
-      font-size: 26px;
-    }
-
-    .mp-meta {
-      margin-block-start: 6px;
-      font-size: 14px;
-    }
-
-    .mp-kind {
-      display: block;
-    }
-
-    .mp-desc {
-      margin-block-start: 8px;
-      font-size: 15.5px;
-      line-height: 1.6;
-    }
-
-    .mp-note h4,
-    .mp-note p {
-      font-size: 14.5px;
-    }
-
-    .mp-note p {
-      line-height: 1.55;
-    }
-
-    .mp-tags {
-      margin-block-start: 12px;
-      font-size: 13.5px;
-    }
-
-    /* on a phone the light rises behind the panel, under the chart, and keeps
+    /* on a phone the light rises behind the strip, under the chart, and keeps
        away from the heading */
     .mp-glow {
       inset-block-start: 34%;
-      inset-inline-end: -150px;
+      inset-inline-end: -110px;
     }
+
+    .xl-card {
+      border-radius: 22px;
+    }
+
+    .xl-card::before {
+      inset-inline: 10% 6%;
+    }
+
+    .xl-chart {
+      aspect-ratio: 358 / 450;
+    }
+
+    .xl-svg.is-desk {
+      display: none;
+    }
+
+    .xl-svg.is-phone {
+      display: block;
+    }
+
+    .xl-port,
+    .xl-mark,
+    .mp .lh {
+      left: var(--px);
+      top: var(--py);
+    }
+
+    /* the company's name runs up the side of a narrow tile */
+    .xl-port .tile {
+      gap: 6px;
+      inline-size: 26px;
+      block-size: auto;
+      padding: 7px 0 9px;
+      border-radius: 9px;
+    }
+
+    .xl-port .anc {
+      inline-size: 15px;
+      block-size: 15px;
+    }
+
+    .xl-port b {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 8.5px;
+      letter-spacing: 0.16em;
+    }
+
+    .xl-mark {
+      inline-size: 18px;
+      block-size: 18px;
+      margin: -9px 0 0 -9px;
+    }
+
+    .xl-mark .anc {
+      inline-size: 10px;
+      block-size: 10px;
+    }
+
+    .mp .lh .tower {
+      inline-size: 22px;
+      block-size: 33px;
+      margin: -18px 0 0 -11px;
+    }
+
+    .mp .lh::before {
+      inline-size: 54px;
+      block-size: 54px;
+      margin: -27px 0 0 -27px;
+    }
+
+    .mp .lh::after {
+      inline-size: 74px;
+      block-size: 74px;
+      margin: -37px 0 0 -37px;
+    }
+
+    .mp .lh.you::before {
+      inline-size: 44px;
+      block-size: 12px;
+      margin: 10px 0 0 -22px;
+    }
+
+    .mp .lhl b {
+      font-size: clamp(12.5px, 3.77cqi, 15px);
+    }
+
+    .mp .l-t .lhl,
+    .mp .l-b .lhl,
+    .mp .you.l-b .lhl {
+      top: auto;
+      bottom: auto;
+    }
+
+    .mp .p-t .lhl {
+      bottom: calc(50% + 24px);
+    }
+
+    .mp .p-b .lhl {
+      top: calc(50% + 20px);
+    }
+
+    /* the visitor's lighthouse stands near the right edge, so its label ends
+       just past the tower instead of centring on it */
+    .mp .you.p-b .lhl {
+      top: calc(50% + 22px);
+      left: auto;
+      right: calc(50% - 26px);
+      align-items: flex-end;
+      text-align: right;
+      transform: none;
+    }
+
+    .mp .you .lhl .go {
+      font-size: 13px;
+    }
+
+    .xl-log {
+      min-block-size: 0;
+      padding: 14px 18px 18px;
+    }
+
+    .xl-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .xl-id {
+      padding-block-end: 0;
+    }
+
+    .xl-tags {
+      order: 2;
+    }
+
+    /* the arrows make a row on top of the strip: the count on the left,
+       the arrows on the right */
+    .xl-nav {
+      position: static;
+      margin-block-end: 10px;
+    }
+
+    .xl-count {
+      order: -1;
+      margin-inline: 0 auto;
+      font-size: 13px;
+    }
+
+    .xl-name {
+      font-size: 26px;
+    }
+
+    .xl-who {
+      margin-block-start: 8px;
+      font-size: 14px;
+    }
+
+    .xl-desc {
+      margin-block-start: 10px;
+      font-size: 16px;
+    }
+
+    .xl-notes {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .xl-tags {
+      margin-block-start: 16px;
+    }
+
+    .xl-tags li {
+      padding: 5px 11px;
+      font-size: 13px;
+    }
+
   }
 
-  /* narrow phones: smaller names, so the longer ones never touch */
-  @container mp (max-width: 340px) {
-    .mp-lab b,
-    .mp-you .mp-lab b {
-      font-size: 12.5px;
+  /* the narrowest phones: smaller names, so the ones near the edge still fit */
+  @container xlc (max-width: 290px) {
+    .mp .lhl b {
+      font-size: 11.5px;
     }
 
-    .mp-you .mp-lab .go {
+    .mp .you .lhl .go {
       font-size: 12px;
     }
   }
 
-  @media (max-width: 760px) {
-    .mp-head {
-      margin-block-end: 28px;
-    }
-
-    .mp-intro {
-      margin-block-start: 8px;
-      font-size: 15.5px;
-      line-height: 1.6;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .mp-pt.is-on .buoy .flare,
-    .mp-pt.is-on::before {
+    .mp .lh.is-on::after {
       animation: none;
+      opacity: 0.55;
+      transform: none;
     }
 
     .mp .rt,
-    .mp-pt::before,
-    .mp .buoy .flare,
-    .mp-arrow {
+    .mp .lh::before,
+    .mp .lh .tower,
+    .mp .tower .halo,
+    .xl-arrow {
       transition: none;
     }
   }

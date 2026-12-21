@@ -108,7 +108,6 @@ const en = {
      {company} are replaced on the page. */
   experience: {
     heading: 'Where I’ve worked',
-    intro: 'Two companies, eight things I built. Pick a light on the chart.',
     chartLabel: 'Projects on the chart',
     panelLabel: 'The project you picked',
     previous: 'Previous project',
@@ -316,7 +315,6 @@ const fr = {
 
   experience: {
     heading: 'Où j’ai travaillé',
-    intro: 'Deux entreprises, huit choses que j’ai construites. Choisissez un feu sur la carte.',
     chartLabel: 'Les projets sur la carte',
     panelLabel: 'Le projet choisi',
     previous: 'Projet précédent',
