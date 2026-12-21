@@ -1,343 +1,1299 @@
 ---
 /**
- * Experience: one card per company, each with its own path. The stops on a
- * path are what was built there, so the products Hamza shipped live here and
- * not in Projects (which shows design work).
+ * Experience, as a sea chart at night. Each company is a harbour on the coast,
+ * and each thing built there is a buoy on that company's route out to sea.
+ * Pick a buoy (or use the arrows, or the arrow keys on a buoy) to read it in
+ * the panel. The picked buoy flashes twice every five seconds, like a real
+ * light, and its company's route lights up. There are no dates.
  *
- * The path is drawn with borders and pseudo-elements: a tile for the company,
- * a line down from it, and a ring at each stop. It is decoration; the list is
- * an ordinary list for a screen reader.
+ * The symbols follow the paper charts (NOAA Chart No. 1): a small circle marks
+ * the buoy's position, a flat-topped can buoy for Aidodev, a pointed nun buoy
+ * for Activiity, and the light's flare beside it. The last buoy is unlit and
+ * dashed: the visitor's project, and it links to Contact.
+ *
+ * The chart is drawn twice, in a 720 x 520 box on a computer and a 358 x 360
+ * box on a phone; CSS shows one. Every project's panel is rendered here, so
+ * with no script the first one still shows, and the buoys are still buttons.
+ *
+ * The section is one screen tall. Its layout follows the section's own size
+ * (a size container), so the map always fits beside or above the panel.
  */
-import Logos from './Logos.astro';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
+const e = t.experience;
 
-/* one small drawing per company tile: a grid of products, then a desktop and a phone */
-const tiles = [
-  '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#CFDDE8" stroke-width="1.4" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg>',
-  '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#CFDDE8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="9" height="7" rx="1"/><path d="M4.5 13h3M6 10v3"/><rect x="11.5" y="6" width="3" height="7.5" rx="0.8"/></svg>',
+const DW = 720, DH = 520; // the computer box
+const PW = 358, PH = 360; // the phone box
+
+type Side = 't' | 'b' | 'l' | 'r';
+type Spot = readonly [number, number, Side, number, number, Side];
+
+/* Where each buoy sits, in job order: computer x, y and label side, then the
+   same on the phone. The routes zigzag east so no label meets a line. */
+const spots: Spot[][] = [
+  [
+    [150, 96, 't', 84, 66, 't'],
+    [262, 200, 'b', 146, 136, 'b'],
+    [366, 84, 't', 204, 66, 't'],
+    [470, 194, 'b', 258, 136, 'b'],
+    [580, 80, 't', 310, 72, 't'],
+  ],
+  [
+    [190, 352, 't', 96, 266, 't'],
+    [336, 446, 'b', 182, 322, 'b'],
+    [488, 356, 't', 276, 262, 't'],
+  ],
 ];
+/* each company's harbour: its y on the computer, then on the phone (x is the coast) */
+const harbourY = [
+  [170, 104],
+  [412, 304],
+];
+const youSpot: Spot = [646, 444, 'b', 330, 300, 'l'];
+const cos = ['a', 'b'] as const;
+
+/* ------------------------------------------------------------ drawing helpers */
+const f = (v: number) => {
+  const s = v.toFixed(1).replace(/\.0$/, '');
+  return s === '-0' ? '0' : s;
+};
+const pct = (v: number, total: number) => `${+((v / total) * 100).toFixed(3)}%`;
+const place = (s: Spot) => `--x: ${pct(s[0], DW)}; --y: ${pct(s[1], DH)}; --px: ${pct(s[3], PW)}; --py: ${pct(s[4], PH)}`;
+
+/* a smooth line through the points (Catmull-Rom, written as cubic Béziers) */
+const smooth = (pts: [number, number][], t = 0.5) => {
+  const p = [pts[0], ...pts, pts[pts.length - 1]];
+  let d = `M${f(p[1][0])} ${f(p[1][1])}`;
+  for (let i = 1; i < p.length - 2; i++) {
+    const [p0, p1, p2, p3] = [p[i - 1], p[i], p[i + 1], p[i + 2]];
+    const c1 = [p1[0] + ((p2[0] - p0[0]) * t) / 3, p1[1] + ((p2[1] - p0[1]) * t) / 3];
+    const c2 = [p2[0] - ((p3[0] - p1[0]) * t) / 3, p2[1] - ((p3[1] - p1[1]) * t) / 3];
+    d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return d;
+};
+
+/* The coastline's x at height y; with a depth, the x of a depth line that far
+   out to sea. Two slow waves make the coast, and a bay opens at each harbour.
+   Depth lines are calmer the further out they lie, as on a real chart. */
+const coastX = (y: number, phone: boolean, depth = 0) => {
+  const c = phone
+    ? { base: 12, a1: 5, a2: 3, p1: 40, p2: 17, bays: harbourY.map((h) => h[1]), w: 20, d: 12, calm: 90, open: 40 }
+    : { base: 34, a1: 14, a2: 8, p1: 70, p2: 27, bays: harbourY.map((h) => h[0]), w: 30, d: 24, calm: 200, open: 80 };
+  const keep = Math.max(0.25, 1 - depth / c.calm);
+  const wave = (c.a1 * Math.sin(y / c.p1) + c.a2 * Math.sin(y / c.p2 + 1)) * keep;
+  const bay = c.bays.reduce((sum, by) => sum + c.d * Math.exp(-(((y - by) / c.w) ** 2)), 0) * Math.max(0, 1 - depth / c.open);
+  return c.base + depth + wave - bay;
+};
+const harbourAt = (job: number, phone: boolean): [number, number] => {
+  const y = harbourY[job][phone ? 1 : 0];
+  return [coastX(y, phone) + (phone ? 9 : 16), y];
+};
+
+const chart = (phone: boolean) => {
+  const [y0, y1, step] = phone ? [-500, 900, 14] : [-800, 1400, 18];
+  const ys: number[] = [];
+  for (let y = y0; y <= y1; y += step) ys.push(y);
+  const coast = smooth(ys.map((y) => [coastX(y, phone), y]));
+  const depths = (phone ? [9, 22, 40, 64] : [18, 42, 76, 122, 186]).map((dp, k) => ({
+    d: smooth(ys.map((y) => [coastX(y, phone, dp), y])),
+    opacity: [0.2, 0.15, 0.11, 0.08, 0.06][k],
+    dash: k === 0 ? '2 5' : undefined,
+  }));
+  const routes = spots.map((row, job) => ({
+    co: cos[job],
+    d: smooth([harbourAt(job, phone), ...row.map((s): [number, number] => (phone ? [s[3], s[4]] : [s[0], s[1]]))], 0.42),
+  }));
+  return { land: `${coast}L-1200 ${y1}L-1200 ${y0}Z`, coast, depths, routes };
+};
+const desk = chart(false);
+const phone = chart(true);
+
+/* the compass rose, out at sea on the computer chart */
+const rose = (() => {
+  const [cx, cy, r] = [662, 262, 40];
+  const ticks = Array.from({ length: 36 }, (_, k) => {
+    const a = (k * Math.PI) / 18;
+    const r2 = r * (k % 9 ? 0.86 : 0.8);
+    return `M${f(cx + r * Math.cos(a))} ${f(cy + r * Math.sin(a))}L${f(cx + r2 * Math.cos(a))} ${f(cy + r2 * Math.sin(a))}`;
+  }).join('');
+  const [s1, s2] = [r * 0.7, r * 0.13];
+  return {
+    cx, cy, r, inner: f(r * 0.78), ticks,
+    needle: `M${f(cx)} ${f(cy - s1)}L${f(cx + s2)} ${f(cy)}L${f(cx)} ${f(cy + s1)}L${f(cx - s2)} ${f(cy)}Z`,
+    north: `M${f(cx)} ${f(cy - s1)}L${f(cx + s2)} ${f(cy)}L${f(cx - s2)} ${f(cy)}Z`,
+    cross: `M${f(cx - s1)} ${f(cy)}L${f(cx)} ${f(cy - s2)}L${f(cx + s1)} ${f(cy)}L${f(cx)} ${f(cy + s2)}Z`,
+    ny: f(cy - r - 6),
+  };
+})();
+
+const gridX = [160, 320, 480, 640, 800, 960, 1120];
+const gridY = [160, 320, 480, 640];
+
+/* ------------------------------------------------------------ the projects */
+const points = e.jobs.flatMap((job, j) =>
+  job.items.map((item, k) => {
+    const words = item as { title: string; kind: string; text: string; tags?: string; notes?: readonly { title: string; text: string }[] };
+    return { ...words, co: cos[j], company: job.company, role: job.role, spot: spots[j][k] };
+  }),
+);
+const total = points.length;
+
+const BUOY =
+  '<svg class="buoy" viewBox="0 0 30 30" aria-hidden="true">' +
+  '<path class="flare" d="M13.6 11.2C14.6 7.2 18.6 3.8 24.6 2.4C23.1 7.4 18.6 10.6 13.6 11.2Z"/>' +
+  '<path class="can" d="M6.4 21.6H11.6L14.6 12.2H9.4Z"/>' +
+  '<path class="nun" d="M6.2 21.6H12.4L12.1 10.4Z"/>' +
+  '<circle class="pos" cx="9" cy="24" r="2.3"/></svg>';
+const ANCHOR =
+  '<svg class="anchor" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">' +
+  '<circle cx="9" cy="3.2" r="1.9" stroke="currentColor" stroke-width="1.4"/>' +
+  '<path d="M9 5.1V15.6M5.6 7.6H12.4M3 11.2C3.6 14 6.1 15.6 9 15.6C11.9 15.6 14.4 14 15 11.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+  '<path d="M1.8 12.4 3 11.2 4.2 12.6M16.2 12.4 15 11.2 13.8 12.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const arrow = (d: string, size: number) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const LEFT = arrow('M13 8H3m0 0 4-4M3 8l4 4', 18);
+const RIGHT = arrow('M3 8h10m0 0-4-4m4 4-4 4', 18);
+const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
 ---
 
-<section class="ex" id="work">
-  <Logos items={[{ logo: 'googlecloud', slot: 7 }, { logo: 'terraform', slot: 8 }, { logo: 'nestjs', slot: 9 }]} />
-  <div class="ex__wrap">
-    <h2 class="ex__h2 rise">{t.experience.heading}</h2>
+<section class="mp" id="work" aria-labelledby="mp-h" data-mp data-status={e.status}>
+  <div class="mp-in">
+    <svg class="mp-grid" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {gridX.map((x) => <path d={`M${x} 0V800`} />)}
+      {gridY.map((y) => <path d={`M0 ${y}H1280`} />)}
+    </svg>
+    <div class="mp-neat" aria-hidden="true"><i class="nt nt-t"></i><i class="nt nt-b"></i><i class="nt nt-l"></i><i class="nt nt-r"></i></div>
 
-    <div class="ex__grid">
-      {
-        t.experience.jobs.map((job, i) => (
-          <article class="ex__card rise" data-anim-delay={60 + i * 80}>
-            <div class="ex__head">
-              <span class="ex__start" aria-hidden="true">
-                <span class="ex__tile" set:html={tiles[i % tiles.length]} />
-                <i />
-              </span>
-              <div>
-                <h3 class="ex__co">{job.company}</h3>
-                <p class="ex__meta">
-                  {job.role} · <span class="nowrap">{job.dates}</span>
-                </p>
-                {'lede' in job && <p class="ex__lede">{job.lede}</p>}
-                {'tags' in job && <p class="ex__tags">{job.tags}</p>}
-              </div>
-            </div>
-            <ul class="ex__path">
-              {job.items.map((item) => (
-                <li>
-                  <h4>{item.title}</h4>
-                  <p>{item.text}</p>
-                  {'tags' in item && <p class="ex__tags">{item.tags}</p>}
-                </li>
+    <div class="mp-head rise">
+      <h2 class="mp-h2" id="mp-h">{e.heading}</h2>
+      <p class="mp-intro">{e.intro}</p>
+    </div>
+
+    <div class="mp-stage">
+      <div class="mp-box">
+        {
+          [
+            { c: desk, cls: 'is-desk', w: DW, h: DH },
+            { c: phone, cls: 'is-phone', w: PW, h: PH },
+          ].map(({ c, cls, w, h }) => (
+            <svg class:list={['mp-lines', cls]} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+              <path class="land" d={c.land} />
+              <path class="coast" d={c.coast} />
+              {c.depths.map((dl) => (
+                <path class="depth" d={dl.d} stroke-opacity={dl.opacity} stroke-dasharray={dl.dash} />
               ))}
-            </ul>
+              {cls === 'is-desk' && (
+                <g class="rose">
+                  <circle cx={rose.cx} cy={rose.cy} r={rose.r} stroke-opacity="0.24" />
+                  <circle cx={rose.cx} cy={rose.cy} r={rose.inner} stroke-opacity="0.12" />
+                  <path d={rose.ticks} stroke-opacity="0.26" />
+                  <path d={rose.needle} fill="#CAF0F8" fill-opacity="0.08" stroke-opacity="0.45" />
+                  <path d={rose.north} fill="#CAF0F8" fill-opacity="0.6" stroke="none" />
+                  <path d={rose.cross} stroke-opacity="0.3" />
+                  <text x={rose.cx} y={rose.ny}>N</text>
+                </g>
+              )}
+              {c.routes.map((r) => (
+                <path class:list={['rt', `rt-${r.co}`, { 'is-lit': r.co === points[0].co }]} data-co={r.co} d={r.d} />
+              ))}
+            </svg>
+          ))
+        }
+
+        {
+          e.jobs.map((job, j) => {
+            const [dx, dy] = harbourAt(j, false);
+            const [px, py] = harbourAt(j, true);
+            return (
+              <span class="mp-harb" style={`--x: ${pct(dx, DW)}; --y: ${pct(dy, DH)}; --px: ${pct(px, PW)}; --py: ${pct(py, PH)}`} aria-hidden="true">
+                <Fragment set:html={ANCHOR} />
+                <b>{job.company.toUpperCase()}</b>
+              </span>
+            );
+          })
+        }
+
+        <div class="mp-pts" role="group" aria-label={e.chartLabel}>
+          {
+            points.map((p, i) => (
+              <button
+                class:list={['mp-pt', `co-${p.co}`, `l-${p.spot[2]}`, `p-${p.spot[5]}`, { 'is-on': i === 0 }]}
+                type="button"
+                data-i={i}
+                data-co={p.co}
+                data-name={p.title}
+                style={place(p.spot)}
+                aria-pressed={i === 0 ? 'true' : 'false'}
+                aria-label={`${p.title}, ${p.kind.toLowerCase()}, ${p.company}`}
+              >
+                <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
+                <span class="mp-lab" aria-hidden="true"><b>{p.title}</b><span>{p.kind}</span></span>
+              </button>
+            ))
+          }
+        </div>
+
+        <a class={`mp-pt mp-you l-${youSpot[2]} p-${youSpot[5]}`} href="#contact" style={place(youSpot)}>
+          <span class="mp-mark" aria-hidden="true" set:html={BUOY} />
+          <span class="mp-lab"><b>{e.you}</b><span class="go">{e.cta} <Fragment set:html={GO} /></span></span>
+        </a>
+      </div>
+    </div>
+
+    <aside class="mp-panel" aria-label={e.panelLabel}>
+      <div class="mp-arrows">
+        <button class="mp-arrow" type="button" data-step="-1" aria-label={e.previous} set:html={LEFT} />
+        <button class="mp-arrow" type="button" data-step="1" aria-label={e.next} set:html={RIGHT} />
+      </div>
+      {
+        points.map((p, i) => (
+          <article class="mp-card" data-i={i} hidden={i !== 0}>
+            <h3 class="mp-name">{p.title}</h3>
+            <p class="mp-meta">
+              <span class={`key co-${p.co}`} aria-hidden="true" set:html={BUOY} />
+              <span class="mp-who">{p.company} · {p.role}</span>
+              <span class="mp-count">{i + 1} / {total}</span>
+            </p>
+            <p class="mp-desc">{p.text}</p>
+            {p.notes && (
+              <div class="mp-notes">
+                {p.notes.map((n) => (
+                  <div class="mp-note">
+                    <h4>{n.title}</h4>
+                    <p>{n.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {p.tags && <p class="mp-tags">{p.tags}</p>}
           </article>
         ))
       }
-    </div>
+    </aside>
 
-    <div class="ex__end rise">
-      <p>{t.experience.next}</p>
-      <a class="action" href="#contact">
-        <span class="action__label">{t.experience.cta}</span>
-        <svg class="action__arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M3 8h10m0 0-4-4m4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-        </svg>
-      </a>
-    </div>
+    <p class="mp-legend" aria-hidden="true">
+      {
+        e.jobs.map((job, j) => (
+          <span>
+            <i class={`lg-buoy co-${cos[j]}`} set:html={BUOY} />
+            <i class={`sw sw-${cos[j]}`} />
+            {e.route.replace('{company}', job.company)}
+          </span>
+        ))
+      }
+    </p>
+    <p class="visually-hidden" aria-live="polite" data-mp-status></p>
   </div>
 </section>
 
-<style>
-  .ex {
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-mp]')) {
+    const pts = [...root.querySelectorAll<HTMLButtonElement>('.mp-pts .mp-pt')];
+    const cards = [...root.querySelectorAll<HTMLElement>('.mp-card')];
+    const routes = [...root.querySelectorAll<SVGPathElement>('.rt')];
+    const panel = root.querySelector<HTMLElement>('.mp-panel');
+    const status = root.querySelector<HTMLElement>('[data-mp-status]');
+    const n = pts.length;
+    let cur = 0;
+
+    const show = (i: number, focus = false) => {
+      cur = (i + n) % n;
+      pts.forEach((b, k) => {
+        b.classList.toggle('is-on', k === cur);
+        b.setAttribute('aria-pressed', String(k === cur));
+      });
+      cards.forEach((c, k) => (c.hidden = k !== cur));
+      const co = pts[cur].dataset.co;
+      for (const r of routes) r.classList.toggle('is-lit', r.dataset.co === co);
+      if (panel) panel.scrollTop = 0;
+      if (status) {
+        status.textContent = (root.dataset.status ?? '')
+          .replace('{name}', pts[cur].dataset.name ?? '')
+          .replace('{n}', String(cur + 1))
+          .replace('{total}', String(n));
+      }
+      if (focus) pts[cur].focus();
+    };
+
+    pts.forEach((b, i) => {
+      b.addEventListener('click', () => show(i));
+      /* arrow keys move along the chart; Home and End jump to the first and last buoy */
+      b.addEventListener('keydown', (ev) => {
+        const k = ev.key;
+        const step = k === 'ArrowRight' || k === 'ArrowDown' ? 1 : k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 0;
+        const jump = k === 'Home' ? 0 : k === 'End' ? n - 1 : null;
+        if (!step && jump === null) return;
+        ev.preventDefault();
+        show(jump ?? i + step, true);
+      });
+    });
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-step]')) {
+      b.addEventListener('click', () => show(cur + Number(b.dataset.step)));
+    }
+  }
+</script>
+
+<style is:global>
+  /* Global, not scoped: the buoys are set:html markup, which carries no scope
+     attribute. Every rule starts at .mp, so nothing leaks. */
+  .mp {
     position: relative;
-    padding: 120px clamp(20px, 5vw, 64px) 128px;
+    block-size: 100vh;
+    block-size: 100svh;
+    min-block-size: 640px;
+    container: mp / size;
+    overflow: hidden;
+    background: var(--void);
+    color: #eef4f8;
   }
 
-  .ex__wrap {
-    position: relative;
+  .mp-in {
+    --padx: max(64px, calc(50cqw - 576px));
+    --top: clamp(170px, 25cqh, 200px);
+    --bot: clamp(32px, 7cqh, 56px);
+    --pw: 380px;
+    position: absolute;
+    inset: 0;
+  }
+
+  .mp button {
+    font-family: inherit;
+    color: #eef4f8;
+    cursor: pointer;
+  }
+
+  /* the chart's paper: a faint grid, and a neatline with the scale's black and white bars */
+  .mp-grid {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    pointer-events: none;
+  }
+
+  .mp-grid path {
+    stroke: var(--frost);
+    stroke-opacity: 0.04;
+    stroke-width: 1;
+  }
+
+  .mp-neat {
+    position: absolute;
+    inset: 20px;
+    z-index: 1;
+    border: 1px solid rgb(var(--frost-ch) / 0.2);
+    pointer-events: none;
+  }
+
+  .mp-neat::after {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border: 1px solid rgb(var(--frost-ch) / 0.12);
+  }
+
+  .mp .nt {
+    position: absolute;
+    display: block;
+  }
+
+  .mp .nt-t,
+  .mp .nt-b {
+    inset-inline: 0;
+    block-size: 5px;
+    background: repeating-linear-gradient(90deg, rgb(var(--frost-ch) / 0.2) 0 40px, transparent 40px 80px);
+  }
+
+  .mp .nt-t {
+    inset-block-start: 0;
+  }
+
+  .mp .nt-b {
+    inset-block-end: 0;
+  }
+
+  .mp .nt-l,
+  .mp .nt-r {
+    inset-block: 0;
+    inline-size: 5px;
+    background: repeating-linear-gradient(180deg, rgb(var(--frost-ch) / 0.2) 0 40px, transparent 40px 80px);
+  }
+
+  .mp .nt-l {
+    inset-inline-start: 0;
+  }
+
+  .mp .nt-r {
+    inset-inline-end: 0;
+  }
+
+  .mp-head {
+    position: absolute;
+    inset-inline: var(--padx);
+    inset-block-start: clamp(40px, 9cqh, 72px);
     z-index: 2;
-    max-inline-size: 1024px;
-    margin-inline: auto;
+    pointer-events: none;
   }
 
-  .ex__h2 {
-    color: #eef4f8;
+  .mp-h2 {
+    margin: 0;
     font-size: 48px;
-    line-height: 1.1;
-  }
-
-  .ex__grid {
-    margin-block-start: 56px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 32px;
-    align-items: start;
-  }
-
-  .ex__card {
-    padding: 40px 40px 44px;
-    border-radius: 24px;
-    background: var(--deep);
-    border: 1px solid rgb(var(--frost-ch) / 0.08);
-  }
-
-  .ex__head {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr);
-    column-gap: 18px;
-  }
-
-  .ex__start {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .ex__start i {
-    flex: 1;
-    inline-size: 1.5px;
-    min-block-size: 12px;
-    margin-block-start: 6px;
-    background: rgb(var(--ring-ch) / 0.32);
-  }
-
-  .ex__tile {
-    display: grid;
-    place-items: center;
-    inline-size: 40px;
-    block-size: 40px;
-    border-radius: 11px;
-    background: #0a1d40;
-    border: 1px solid rgb(var(--ring-ch) / 0.35);
-  }
-
-  .ex__co {
-    margin-block-start: 2px;
-    color: #eef4f8;
-    font-size: 28px;
     font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: #eef4f8;
   }
 
-  .ex__meta {
-    margin-block-start: 6px;
-    color: #a9c0d2;
-    font-size: 15px;
-    font-weight: 500;
-    line-height: 1.6;
-  }
-
-  .ex__lede {
-    margin-block-start: 14px;
-    color: #cfdde8;
-    font-size: 16px;
+  .mp-intro {
+    margin: 12px 0 0;
+    font-size: 17px;
     line-height: 1.7;
+    color: var(--ink-muted);
   }
 
-  .ex__tags {
-    margin-block-start: 6px;
-    color: #a9c0d2;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.6;
+  /* the map, beside the panel */
+  .mp-stage {
+    position: absolute;
+    inset-inline: var(--padx) calc(var(--padx) + var(--pw) + 48px);
+    inset-block: var(--top) var(--bot);
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
-  .ex__path {
+  .mp-box {
     position: relative;
-    margin: 30px 0 0;
-    padding: 0;
-    list-style: none;
+    flex: none;
+    inline-size: min(100%, calc((100cqh - var(--top) - var(--bot)) * 720 / 520));
+    aspect-ratio: 720 / 520;
   }
 
-  /* joins the company tile to the first stop */
-  .ex__path::before {
-    content: '';
+  .mp-lines {
     position: absolute;
-    inset-inline-start: 19.25px;
-    inset-block-start: -30px;
-    block-size: 37px;
-    inline-size: 1.5px;
-    background: rgb(var(--ring-ch) / 0.32);
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+    fill: none;
   }
 
-  .ex__path li {
-    position: relative;
-    padding-inline-start: 58px;
-  }
-
-  .ex__path li + li {
-    margin-block-start: 28px;
-  }
-
-  .ex__path li::before {
-    content: '';
-    position: absolute;
-    inset-inline-start: 14px;
-    inset-block-start: 7px;
-    inline-size: 12px;
-    block-size: 12px;
-    border-radius: var(--radius-pill);
-    border: 1.5px solid var(--ring);
-    background: var(--deep);
-  }
-
-  .ex__path li::after {
-    content: '';
-    position: absolute;
-    inset-inline-start: 19.25px;
-    inset-block: 19px -35px;
-    inline-size: 1.5px;
-    background: rgb(var(--ring-ch) / 0.32);
-  }
-
-  .ex__path li:last-child::after {
+  .mp-lines.is-phone {
     display: none;
   }
 
-  .ex__path h4 {
-    color: #eef4f8;
-    font-size: 17px;
+  .mp-lines .land {
+    fill: #061430;
+  }
+
+  .mp-lines .coast {
+    stroke: var(--frost);
+    stroke-opacity: 0.42;
+    stroke-width: 1.2;
+  }
+
+  .mp-lines .depth {
+    stroke: var(--ring);
+    stroke-width: 1;
+  }
+
+  .mp-lines .rose {
+    stroke: var(--frost);
+  }
+
+  .mp-lines .rose text {
+    fill: var(--frost);
+    fill-opacity: 0.75;
+    stroke: none;
+    font-family: var(--font-sans);
+    font-size: 10px;
     font-weight: 700;
-    line-height: 1.5;
+    letter-spacing: 1px;
+    text-anchor: middle;
   }
 
-  .ex__path p {
-    margin-block-start: 4px;
-    color: #cfdde8;
-    font-size: 16px;
-    line-height: 1.7;
+  /* the routes: the picked buoy's company is lit, the other is dim */
+  .mp .rt {
+    stroke-linecap: round;
+    opacity: 0.38;
+    transition: opacity 0.5s ease;
   }
 
-  .ex__path .ex__tags {
-    margin-block-start: 6px;
-    color: #a9c0d2;
-    font-size: 14px;
+  .mp .rt.is-lit {
+    opacity: 1;
   }
 
-  .ex__end {
-    margin-block-start: 48px;
+  .mp .rt-a {
+    stroke: var(--ring);
+    stroke-width: 1.6;
+    stroke-dasharray: 7 6;
+  }
+
+  .mp .rt-b {
+    stroke: var(--frost);
+    stroke-width: 2.4;
+    stroke-dasharray: 0.1 7;
+  }
+
+  /* the harbours: an anchor and the company's name, on the land */
+  .mp-harb {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    z-index: 2;
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 20px;
+    gap: 8px;
+    transform: translate(-9px, -50%);
+    color: var(--frost);
+    pointer-events: none;
   }
 
-  .ex__end p {
-    color: #eef4f8;
-    font-size: 17px;
-    font-weight: 600;
+  .mp-harb b {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--frost);
+    text-shadow: 0 0 6px var(--void);
   }
 
-  .nowrap {
+  .mp-harb .anchor {
+    flex: none;
+    padding: 3px;
+    border-radius: 6px;
+    background: var(--void);
+    box-shadow: 0 0 0 1px rgb(var(--frost-ch) / 0.35);
+  }
+
+  /* the buoys */
+  .mp-pt {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    z-index: 3;
+    inline-size: 44px;
+    block-size: 44px;
+    margin: -22px 0 0 -22px;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mp-pt:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+
+  /* the site's global rule caps every svg at its box's width; the buoys sit
+     on boxes narrower than themselves, so they opt out */
+  .mp .buoy {
+    position: absolute;
+    left: calc(50% - 10.8px);
+    top: calc(50% - 28.8px);
+    inline-size: 36px;
+    block-size: 36px;
+    max-inline-size: none;
+    overflow: visible;
+  }
+
+  .mp .buoy .can,
+  .mp .buoy .nun {
+    fill: var(--ring);
+  }
+
+  .mp .co-b .buoy .can,
+  .mp .co-a .buoy .nun,
+  .mp .mp-you .buoy .nun {
+    display: none;
+  }
+
+  .mp .co-b .buoy .nun {
+    fill: var(--frost);
+  }
+
+  .mp .buoy .pos {
+    fill: var(--void);
+    stroke: #eef4f8;
+    stroke-width: 1.4;
+  }
+
+  .mp .buoy .flare {
+    fill: var(--ring);
+    opacity: 0.62;
+    transition: opacity 0.3s ease;
+  }
+
+  .mp .co-b .buoy .flare {
+    fill: var(--frost);
+  }
+
+  .mp-pt:hover .buoy .flare {
+    opacity: 0.9;
+  }
+
+  .mp-pt.is-on .buoy .flare {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px rgb(var(--ring-ch) / 0.9));
+    animation: mp-flash 5s linear infinite;
+  }
+
+  .mp-pt.co-b.is-on .buoy .flare {
+    filter: drop-shadow(0 0 5px rgb(var(--frost-ch) / 0.85));
+  }
+
+  /* the ring of light on the water, under the picked buoy */
+  .mp-pt::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    inline-size: 56px;
+    block-size: 18px;
+    margin: -9px 0 0 -28px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 1.5px solid var(--ring);
+    box-shadow: 0 0 14px rgb(var(--ring-ch) / 0.55), inset 0 0 8px rgb(var(--ring-ch) / 0.35);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.35s ease, transform 0.5s var(--ease-out-quint);
+    pointer-events: none;
+  }
+
+  .mp-pt.co-b::before {
+    border-color: var(--frost);
+    box-shadow: 0 0 14px rgb(var(--frost-ch) / 0.45), inset 0 0 8px rgb(var(--frost-ch) / 0.3);
+  }
+
+  .mp-pt.is-on::before {
+    opacity: 1;
+    transform: scale(1);
+    animation: mp-ring 5s linear infinite;
+  }
+
+  /* a light that flashes twice every five seconds: Fl(2) 5s on a chart */
+  @keyframes mp-flash {
+    0%, 100% { opacity: 0.6; }
+    4% { opacity: 1; }
+    9% { opacity: 0.6; }
+    14% { opacity: 1; }
+    19% { opacity: 0.6; }
+  }
+
+  @keyframes mp-ring {
+    0%, 100% { opacity: 0.55; }
+    4% { opacity: 1; }
+    9% { opacity: 0.55; }
+    14% { opacity: 1; }
+    19% { opacity: 0.55; }
+  }
+
+  /* the visitor's buoy: unlit and dashed */
+  .mp-you .buoy .can {
+    fill: rgb(var(--frost-ch) / 0.08);
+    stroke: var(--frost);
+    stroke-width: 1.3;
+    stroke-dasharray: 2.2 2;
+    stroke-linejoin: round;
+  }
+
+  .mp-you .buoy .flare {
+    display: none;
+  }
+
+  .mp-you .buoy .pos {
+    stroke: var(--frost);
+    stroke-dasharray: 2 1.6;
+  }
+
+  .mp-you:hover .buoy .can {
+    stroke: var(--ring);
+    stroke-dasharray: none;
+  }
+
+  .mp-you::before {
+    opacity: 0.5;
+    transform: none;
+    border-style: dashed;
+    border-color: rgb(var(--frost-ch) / 0.6);
+    box-shadow: none;
+  }
+
+  .mp-you:hover::before {
+    opacity: 1;
+    border-color: var(--ring);
+  }
+
+  /* labels: the name, then what it is */
+  .mp-lab {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
     white-space: nowrap;
+    line-height: 1.3;
+    text-shadow: 0 0 3px var(--void), 0 0 6px var(--void), 0 0 10px var(--void);
   }
 
-  @media (max-width: 900px) {
-    .ex__grid {
-      grid-template-columns: minmax(0, 1fr);
+  .mp-lab b {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #dde9f2;
+  }
+
+  .mp-lab > span {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .mp-pt.is-on .mp-lab b,
+  .mp-pt:hover .mp-lab b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .mp-pt.is-on .mp-lab > span {
+    color: #cfdde8;
+  }
+
+  .mp-you .mp-lab b {
+    font-weight: 700;
+    color: #eef4f8;
+  }
+
+  .mp-you .mp-lab .go {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ring);
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--ring-ch) / 0.45);
+    text-underline-offset: 4px;
+  }
+
+  .mp-you .mp-lab .go svg {
+    flex: none;
+    max-inline-size: none;
+  }
+
+  .mp-you:hover .mp-lab .go {
+    color: var(--frost);
+  }
+
+  /* the panel: the picked project */
+  .mp-panel {
+    position: absolute;
+    inset-inline-end: var(--padx);
+    inset-block-start: var(--top);
+    z-index: 4;
+    inline-size: var(--pw);
+    max-block-size: calc(100% - var(--top) - var(--bot));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: 26px 28px 28px;
+    border-radius: 20px;
+    border: 1px solid rgb(var(--frost-ch) / 0.12);
+    /* soft shadows at the top and bottom edge appear only when there is more to scroll */
+    background:
+      linear-gradient(var(--deep) 30%, rgb(5 18 44 / 0)) center top / 100% 36px no-repeat local,
+      linear-gradient(rgb(5 18 44 / 0), var(--deep) 70%) center bottom / 100% 36px no-repeat local,
+      radial-gradient(farthest-side at 50% 0, rgb(var(--ring-ch) / 0.22), transparent) center top / 100% 10px no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, rgb(var(--ring-ch) / 0.22), transparent) center bottom / 100% 10px no-repeat scroll,
+      var(--deep);
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--frost-ch) / 0.25) transparent;
+  }
+
+  .mp-arrows {
+    position: absolute;
+    inset-block-start: 26px;
+    inset-inline-end: 28px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .mp-arrow {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgb(var(--frost-ch) / 0.32);
+    background: rgb(var(--void-ch) / 0.6);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .mp-arrow:hover {
+    border-color: rgb(var(--frost-ch) / 0.75);
+    background: rgb(var(--frost-ch) / 0.08);
+  }
+
+  .mp-arrow:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .mp-name {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    margin: 0;
+    padding-inline-end: 104px;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  .mp-meta {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 10px 0 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+
+  .mp-meta .key {
+    position: relative;
+    flex: none;
+    inline-size: 14px;
+    block-size: 20px;
+  }
+
+  .mp-meta .buoy,
+  .mp-legend .buoy {
+    left: -2px;
+    top: -8px;
+    inline-size: 24px;
+    block-size: 24px;
+  }
+
+  .mp-meta .buoy .flare,
+  .mp-legend .buoy .flare {
+    opacity: 1;
+  }
+
+  .mp-who {
+    flex: 1;
+  }
+
+  .mp-count {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+
+  .mp-desc {
+    margin: 14px 0 0;
+    font-size: 16.5px;
+    line-height: 1.65;
+    color: #cfdde8;
+    text-wrap: pretty;
+  }
+
+  .mp-note {
+    margin-block-start: 16px;
+    padding-block-start: 14px;
+    border-block-start: 1px solid rgb(var(--frost-ch) / 0.1);
+  }
+
+  .mp-note h4 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: #eef4f8;
+  }
+
+  .mp-note p {
+    margin: 3px 0 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #cfdde8;
+    text-wrap: pretty;
+  }
+
+  .mp-tags {
+    margin: 16px 0 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+
+  /* the key, bottom right: each buoy shape with its route */
+  .mp-legend {
+    position: absolute;
+    inset-inline-end: var(--padx);
+    inset-block-end: calc(var(--bot) / 2 - 10px);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+
+  .mp-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .mp-legend .lg-buoy {
+    position: relative;
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 20px;
+  }
+
+  .mp .sw {
+    display: inline-block;
+    inline-size: 26px;
+    block-size: 0;
+    border-block-start: 1.6px dashed var(--ring);
+  }
+
+  .mp .sw-b {
+    border-block-start: 2.4px dotted var(--frost);
+  }
+
+  /* WHICH LAYOUT. The computer chart needs a box about 560px wide or more, or
+     its labels meet. So, by the section's own size:
+     - side by side, computer chart: 1180px and wider, or landscape from 1000px;
+     - stacked, computer chart: upright, 601px and wider, and 976px tall or more;
+     - side by side, phone chart: landscape, 601 to 999px wide;
+     - stacked, phone chart: phones, and upright windows too short for the first. */
+
+  /* label sides on the computer chart */
+  @container mp (min-width: 1180px) or ((min-width: 1000px) and (min-aspect-ratio: 1 / 1)) or ((min-width: 601px) and (max-aspect-ratio: 999 / 1000) and (min-height: 976px)) {
+    .mp .l-t .mp-lab {
+      bottom: calc(50% + 32px);
+      left: 50%;
+      transform: translateX(-50%);
+      align-items: center;
+      text-align: center;
+    }
+
+    .mp .l-b .mp-lab {
+      top: calc(50% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      align-items: center;
+      text-align: center;
+    }
+
+    .mp .l-r .mp-lab {
+      top: 50%;
+      left: calc(50% + 27px);
+      transform: translateY(-50%);
+      text-align: left;
+    }
+
+    .mp .l-l .mp-lab {
+      top: 50%;
+      right: calc(50% + 10px);
+      transform: translateY(-50%);
+      align-items: flex-end;
+      text-align: right;
     }
   }
 
-  @media (max-width: 760px) {
-    .ex {
-      padding: 80px 16px 88px;
+  /* from 601 to 1179px: a narrower panel */
+  @container mp (min-width: 601px) and (max-width: 1179px) {
+    .mp-in {
+      --padx: 40px;
+      --pw: 320px;
     }
 
-    .ex__h2 {
-      font-size: 32px;
+    .mp-stage {
+      inset-inline-end: calc(var(--padx) + var(--pw) + 32px);
     }
 
-    .ex__grid {
-      gap: 20px;
-      margin-block-start: 36px;
+    .mp-lab b {
+      font-size: 13.5px;
+    }
+  }
+
+  /* stacked, computer chart: the map on top and the panel under it. The map
+     gives up width before the panel drops under 300px. */
+  @container mp (min-width: 601px) and (max-width: 1179px) and (max-aspect-ratio: 999 / 1000) and (min-height: 976px) {
+    .mp-in {
+      --sw: min(100cqw - 80px, 580px, (100cqh - var(--top) - var(--bot) - 316px) * 720 / 520);
     }
 
-    .ex__card {
-      padding: 24px 16px 28px;
-      border-radius: 20px;
+    .mp-stage {
+      inset-inline-end: var(--padx);
+      inset-block-end: auto;
+      block-size: calc(var(--sw) * 520 / 720);
     }
 
-    .ex__head {
-      grid-template-columns: 32px minmax(0, 1fr);
-      column-gap: 12px;
+    .mp-box {
+      inline-size: var(--sw);
     }
 
-    .ex__tile {
+    .mp-panel {
+      inset-inline-start: 50%;
+      inset-inline-end: auto;
+      inset-block: calc(var(--top) + var(--sw) * 520 / 720 + 16px) var(--bot);
+      inline-size: min(100cqw - 80px, 580px);
+      max-block-size: none;
+      transform: translateX(-50%);
+    }
+
+    .mp-notes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 24px;
+    }
+  }
+
+  /* the phone chart, wherever the computer chart would be too small */
+  @container mp (max-width: 600px) or ((max-width: 1179px) and (max-aspect-ratio: 999 / 1000) and (max-height: 975.98px)) or ((min-width: 601px) and (max-width: 999px) and (min-aspect-ratio: 1 / 1)) {
+    .mp-box {
+      aspect-ratio: 358 / 360;
+    }
+
+    .mp-lines.is-desk {
+      display: none;
+    }
+
+    .mp-lines.is-phone {
+      display: block;
+    }
+
+    .mp-harb {
+      left: var(--px);
+      top: var(--py);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      transform: translate(-9px, -12px);
+    }
+
+    .mp-harb b {
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+    }
+
+    .mp-pt {
+      left: var(--px);
+      top: var(--py);
+    }
+
+    .mp .buoy {
+      left: calc(50% - 9.6px);
+      top: calc(50% - 25.6px);
       inline-size: 32px;
       block-size: 32px;
-      border-radius: 9px;
     }
 
-    .ex__tile :global(svg) {
-      inline-size: 16px;
+    .mp-pt::before {
+      inline-size: 48px;
       block-size: 16px;
+      margin: -8px 0 0 -24px;
     }
 
-    .ex__co {
-      margin: 0;
-      font-size: 24px;
+    .mp-lab b {
+      font-size: 13.5px;
     }
 
-    .ex__meta {
+    .mp-lab > span {
+      font-size: 11.5px;
+    }
+
+    .mp .p-t .mp-lab {
+      bottom: calc(50% + 27px);
+      left: 50%;
+      transform: translateX(-50%);
+      align-items: center;
+      text-align: center;
+    }
+
+    .mp .p-b .mp-lab {
+      top: calc(50% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      align-items: center;
+      text-align: center;
+    }
+
+    .mp .p-l .mp-lab {
+      top: 50%;
+      right: calc(50% + 9px);
+      transform: translateY(-50%);
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    .mp .p-r .mp-lab {
+      top: 50%;
+      left: calc(50% + 20px);
+      transform: translateY(-50%);
+      align-items: flex-start;
+      text-align: left;
+    }
+
+    .mp-you .mp-lab b {
+      font-size: 13.5px;
+    }
+  }
+
+  /* side by side, phone chart: as tall as the room beside the panel */
+  @container mp (min-width: 601px) and (max-width: 999px) and (min-aspect-ratio: 1 / 1) {
+    .mp-box {
+      inline-size: min(100%, calc((100cqh - var(--top) - var(--bot)) * 358 / 360));
+    }
+  }
+
+  /* stacked, phone chart: the panel under the chart. The chart gives up width
+     before the panel drops under 240px. */
+  @container mp (max-width: 600px) or ((max-width: 1179px) and (max-aspect-ratio: 999 / 1000) and (max-height: 975.98px)) {
+    .mp-in {
+      --padx: 16px;
+      --top: 122px;
+      --bw: min(100cqw - 32px, (100cqh - var(--top) - 268px) * 358 / 360);
+    }
+
+    .mp-neat {
+      inset: 8px;
+    }
+
+    .mp-head {
+      inset-block-start: 28px;
+    }
+
+    .mp-h2 {
+      font-size: 30px;
+    }
+
+    .mp-intro {
+      margin-block-start: 6px;
+      font-size: 14.5px;
+      line-height: 1.5;
+    }
+
+    .mp-stage {
+      inset-inline: 16px;
+      inset-block: var(--top) auto;
+    }
+
+    .mp-box {
+      inline-size: var(--bw);
+    }
+
+    .mp-panel {
+      inset-inline: 16px;
+      inset-block: calc(var(--top) + var(--bw) * 360 / 358 + 12px) auto;
+      inline-size: auto;
+      max-block-size: calc(100% - var(--top) - var(--bw) * 360 / 358 - 28px);
+      padding: 18px 18px 20px;
+      border-radius: 18px;
+    }
+
+    .mp-arrows {
+      inset-block-start: 18px;
+      inset-inline-end: 18px;
+    }
+
+    .mp-name {
+      font-size: 27px;
+    }
+
+    .mp-meta {
+      margin-block-start: 6px;
+      font-size: 14px;
+    }
+
+    .mp-desc {
+      margin-block-start: 10px;
+      font-size: 15.5px;
+      line-height: 1.6;
+    }
+
+    .mp-note {
+      margin-block-start: 12px;
+      padding-block-start: 10px;
+    }
+
+    .mp-note h4,
+    .mp-note p {
       font-size: 14.5px;
     }
 
-    .ex__path {
-      margin-block-start: 26px;
+    .mp-note p {
+      line-height: 1.55;
     }
 
-    .ex__path::before {
-      inset-inline-start: 15.25px;
-      inset-block-start: -26px;
-      block-size: 33px;
+    .mp-tags {
+      margin-block-start: 12px;
+      font-size: 13.5px;
     }
 
-    .ex__path li {
-      padding-inline-start: 44px;
+    .mp-legend {
+      display: none;
     }
 
-    .ex__path li + li {
-      margin-block-start: 24px;
+  }
+
+  /* narrow phones: a little more room for the heading, and smaller labels,
+     so the longer French words never touch */
+  @container mp (max-width: 380px) {
+    .mp-in {
+      --top: 132px;
     }
 
-    .ex__path li::before {
-      inset-inline-start: 10px;
+    .mp-intro {
+      font-size: 13.5px;
     }
 
-    .ex__path li::after {
-      inset-inline-start: 15.25px;
-      inset-block-end: -31px;
+    .mp-lab b,
+    .mp-you .mp-lab b {
+      font-size: 12.5px;
     }
 
-    .ex__path h4 {
-      font-size: 16.5px;
+    .mp-lab > span,
+    .mp-you .mp-lab .go {
+      font-size: 10.5px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .mp {
+      min-block-size: 760px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mp-pt.is-on .buoy .flare,
+    .mp-pt.is-on::before {
+      animation: none;
     }
 
-    .ex__end {
-      margin-block-start: 36px;
+    .mp .rt,
+    .mp-pt::before,
+    .mp .buoy .flare,
+    .mp-arrow {
+      transition: none;
     }
   }
 </style>

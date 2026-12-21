@@ -55,6 +55,7 @@ const en = {
     title: ['I’m', 'Hamza, and I build software from the first screen', 'to production'],
     cta: 'Get in touch',
     scroll: 'Scroll to see my work',
+    stackLabel: 'Technologies I work with',
     imageAlt:
       'A still dark sea at night, ringed by concentric ripples around a glowing pool of blue light, with a pale horizon beyond.',
   },
@@ -102,37 +103,51 @@ const en = {
 
   /* Products shipped at each company. They are the stops on that company's
      path, so built work lives here and Projects shows design work. */
+  /* Experience is a sea chart at night: each company is a harbour, and each
+     thing built there is a buoy on its route. {name}, {n}, {total} and
+     {company} are replaced on the page. */
   experience: {
     heading: 'Where I’ve worked',
+    intro: 'Two companies, eight things I built. Pick a light on the chart.',
+    chartLabel: 'Projects on the chart',
+    panelLabel: 'The project you picked',
+    previous: 'Previous project',
+    next: 'Next project',
+    status: '{name}, {n} of {total}.',
+    route: '{company} route',
+    you: 'Your project',
+    cta: 'Get in touch',
     jobs: [
       {
         company: 'Aidodev',
         role: 'Software Engineer',
-        dates: 'Feb 2026 – Dec 2026',
         items: [
-          { title: 'Bivouac', text: 'A car-rental platform.', tags: 'Next.js · Express · Cloud Run · Terraform' },
-          { title: 'Carma', text: 'A back office for rental agencies: fleet, customers, prices and rentals.', tags: 'Next.js · NestJS · Supabase' },
-          { title: 'BodyGo', text: 'A fitness platform for gyms, coaches and athletes.', tags: 'Next.js · Supabase' },
-          { title: 'Hallouchka', text: 'An online shop and back office for a children’s clothing brand in Tunis.', tags: 'Next.js · Supabase' },
-          { title: 'CIAG Concept', text: 'A website for a structural engineering firm in Tunis.', tags: 'Vite · VanJS · Firebase' },
+          { title: 'Bivouac', kind: 'Car rental', text: 'A car-rental platform.', tags: 'Next.js · Express · Cloud Run · Terraform' },
+          { title: 'Carma', kind: 'Rental back office', text: 'A back office for rental agencies: fleet, customers, prices and rentals.', tags: 'Next.js · NestJS · Supabase' },
+          { title: 'BodyGo', kind: 'Fitness platform', text: 'A fitness platform for gyms, coaches and athletes.', tags: 'Next.js · Supabase' },
+          { title: 'Hallouchka', kind: 'Online shop', text: 'An online shop and back office for a children’s clothing brand in Tunis.', tags: 'Next.js · Supabase' },
+          { title: 'CIAG Concept', kind: 'Engineering website', text: 'A website for a structural engineering firm in Tunis.', tags: 'Vite · VanJS · Firebase' },
         ],
       },
       {
         company: 'Activiity',
         role: 'Software Engineer',
-        dates: 'Jul 2026 – Dec 2026',
-        lede: 'Top contributor to the Activity Center desktop app, for Windows, macOS and Linux.',
-        tags: 'Electron · TypeScript',
         items: [
-          { title: 'Release pipeline', text: 'One build for three environments. Installers for Windows, macOS and Linux, and updates inside the app.' },
-          { title: 'Smaller installer', text: 'AI models now download on first run, and about 327 MB of unused libraries are gone.' },
-          { title: 'Loc-IMMO', text: 'An app to manage rental flats in France. I added it to the desktop app, in its own secure pane, with a one-time-code login.' },
-          { title: 'Smart Paysage', text: 'A planning app for landscapers. I added it to the desktop app too, with the same Activity Center login.' },
+          {
+            title: 'Activity Center',
+            kind: 'Desktop app',
+            text: 'A desktop app for Windows, macOS and Linux. I am its top contributor.',
+            tags: 'Electron · TypeScript',
+            notes: [
+              { title: 'Release pipeline', text: 'One build for three environments. Installers for Windows, macOS and Linux, and updates inside the app.' },
+              { title: 'Smaller installer', text: 'AI models now download on first run, and about 327 MB of unused libraries are gone.' },
+            ],
+          },
+          { title: 'Loc-IMMO', kind: 'Rental flats app', text: 'An app to manage rental flats in France. I added it to the desktop app, in its own secure pane, with a one-time-code login.' },
+          { title: 'Smart Paysage', kind: 'Planning app', text: 'A planning app for landscapers. I added it to the desktop app too, with the same Activity Center login.' },
         ],
       },
     ],
-    next: 'Your project could be next.',
-    cta: 'Get in touch',
   },
 
   /* The design work in the Projects slider. Names are in src/designs.ts and
@@ -253,6 +268,7 @@ const fr = {
     title: ['Je suis', 'Hamza, et je crée des logiciels du premier écran', 'jusqu’à la production'],
     cta: 'Me contacter',
     scroll: 'Défiler pour voir mon travail',
+    stackLabel: 'Les technologies que j’utilise',
     imageAlt:
       "Une mer sombre et immobile la nuit, cernée de rides concentriques autour d'un bassin de lumière bleue, avec un horizon pâle au loin.",
   },
@@ -300,35 +316,46 @@ const fr = {
 
   experience: {
     heading: 'Où j’ai travaillé',
+    intro: 'Deux entreprises, huit choses que j’ai construites. Choisissez un feu sur la carte.',
+    chartLabel: 'Les projets sur la carte',
+    panelLabel: 'Le projet choisi',
+    previous: 'Projet précédent',
+    next: 'Projet suivant',
+    status: '{name}, {n} sur {total}.',
+    route: 'Route {company}',
+    you: 'Votre projet',
+    cta: 'Me contacter',
     jobs: [
       {
         company: 'Aidodev',
         role: 'Ingénieur logiciel',
-        dates: 'févr. 2026 – déc. 2026',
         items: [
-          { title: 'Bivouac', text: 'Une plateforme de location de voitures.', tags: 'Next.js · Express · Cloud Run · Terraform' },
-          { title: 'Carma', text: 'Un back-office pour les agences de location : flotte, clients, tarifs et locations.', tags: 'Next.js · NestJS · Supabase' },
-          { title: 'BodyGo', text: 'Une plateforme de fitness pour les salles, les coachs et les sportifs.', tags: 'Next.js · Supabase' },
-          { title: 'Hallouchka', text: 'Une boutique en ligne et son back-office pour une marque de vêtements pour enfants, à Tunis.', tags: 'Next.js · Supabase' },
-          { title: 'CIAG Concept', text: 'Un site web pour un bureau d’études en structure, à Tunis.', tags: 'Vite · VanJS · Firebase' },
+          { title: 'Bivouac', kind: 'Location de voitures', text: 'Une plateforme de location de voitures.', tags: 'Next.js · Express · Cloud Run · Terraform' },
+          { title: 'Carma', kind: 'Back-office de location', text: 'Un back-office pour les agences de location : flotte, clients, tarifs et locations.', tags: 'Next.js · NestJS · Supabase' },
+          { title: 'BodyGo', kind: 'Plateforme de fitness', text: 'Une plateforme de fitness pour les salles, les coachs et les sportifs.', tags: 'Next.js · Supabase' },
+          { title: 'Hallouchka', kind: 'Boutique en ligne', text: 'Une boutique en ligne et son back-office pour une marque de vêtements pour enfants, à Tunis.', tags: 'Next.js · Supabase' },
+          { title: 'CIAG Concept', kind: 'Site d’ingénierie', text: 'Un site web pour un bureau d’études en structure, à Tunis.', tags: 'Vite · VanJS · Firebase' },
         ],
       },
       {
         company: 'Activiity',
         role: 'Ingénieur logiciel',
-        dates: 'juil. 2026 – déc. 2026',
-        lede: 'Principal contributeur de l’application de bureau Activity Center, pour Windows, macOS et Linux.',
-        tags: 'Electron · TypeScript',
         items: [
-          { title: 'Chaîne de livraison', text: 'Un seul build pour trois environnements. Des installeurs pour Windows, macOS et Linux, et des mises à jour dans l’application.' },
-          { title: 'Un installeur plus léger', text: 'Les modèles d’IA se téléchargent au premier lancement, et environ 327 Mo de bibliothèques inutiles ont disparu.' },
-          { title: 'Loc-IMMO', text: 'Une application pour gérer des logements en location en France. Je l’ai ajoutée à l’application de bureau, dans son propre panneau sécurisé, avec une connexion par code à usage unique.' },
-          { title: 'Smart Paysage', text: 'Une application de planning pour les paysagistes. Je l’ai aussi ajoutée à l’application de bureau, avec la même connexion Activity Center.' },
+          {
+            title: 'Activity Center',
+            kind: 'Application de bureau',
+            text: 'Une application de bureau pour Windows, macOS et Linux. J’en suis le principal contributeur.',
+            tags: 'Electron · TypeScript',
+            notes: [
+              { title: 'Chaîne de livraison', text: 'Un seul build pour trois environnements. Des installeurs pour Windows, macOS et Linux, et des mises à jour dans l’application.' },
+              { title: 'Un installeur plus léger', text: 'Les modèles d’IA se téléchargent au premier lancement, et environ 327 Mo de bibliothèques inutiles ont disparu.' },
+            ],
+          },
+          { title: 'Loc-IMMO', kind: 'Gestion locative', text: 'Une application pour gérer des logements en location en France. Je l’ai ajoutée à l’application de bureau, dans son propre panneau sécurisé, avec une connexion par code à usage unique.' },
+          { title: 'Smart Paysage', kind: 'Application de planning', text: 'Une application de planning pour les paysagistes. Je l’ai aussi ajoutée à l’application de bureau, avec la même connexion Activity Center.' },
         ],
       },
     ],
-    next: 'Votre projet pourrait être le prochain.',
-    cta: 'Me contacter',
   },
 
   projects: {

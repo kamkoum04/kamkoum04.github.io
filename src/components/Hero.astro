@@ -5,8 +5,9 @@
  * night sea.
  *
  * It fills exactly one screen. The photograph is object-fit: cover here, so a
- * taller hero would re-crop it and push the glowing pool out of frame; the
- * words live in the upper 68% of the frame (the sky) and never on the pool.
+ * taller hero would re-crop it and push the glowing pool out of frame. Under
+ * the call to action sits the technology grid (StackGrid), back in its old
+ * place; its tiles are an opaque tint, so they read the same over the pool.
  *
  * The pictures inside the sentence are aria-hidden: a screen reader reads the
  * sentence alone. The photograph keeps the class `hero__media`, which the
@@ -15,6 +16,7 @@
 import { Image } from 'astro:assets';
 import night from '../assets/night-water.jpg';
 import face from '../assets/face.webp';
+import StackGrid from './StackGrid.astro';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
@@ -58,6 +60,8 @@ const [before, middle, after] = t.hero.title;
         <path d="M3 8h10m0 0-4-4m4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
       </svg>
     </a>
+
+    <StackGrid />
   </div>
 
   <a class="hero__scroll" href="#about"><i aria-hidden="true"></i>{t.hero.scroll}</a>
@@ -96,12 +100,12 @@ const [before, middle, after] = t.hero.title;
       linear-gradient(180deg, rgb(2 8 28 / 0.5) 0%, rgb(2 8 28 / 0.42) 40%, rgb(2 8 28 / 0.3) 55%, rgb(2 8 28 / 0.1) 66%, rgb(2 8 28 / 0) 74%);
   }
 
-  /* the words sit in the sky: the upper 68% of the frame, under the menu */
+  /* the words sit in the sky, under the menu, and the technology grid below them */
   .hero__main {
     position: absolute;
     inset-inline: 0;
     inset-block-start: 74px;
-    block-size: calc(68% - 74px);
+    block-size: calc(89% - 148px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -172,6 +176,10 @@ const [before, middle, after] = t.hero.title;
     margin-block-start: 30px;
   }
 
+  .hero__main > :global(.stack) {
+    margin-block-start: 40px;
+  }
+
   /* left-aligned with the content column of the sections below */
   .hero__scroll {
     position: absolute;
@@ -222,10 +230,16 @@ const [before, middle, after] = t.hero.title;
     }
   }
 
-  /* short screens: a smaller sentence, so it stays in the sky */
+  /* screens 800px tall or less: a smaller sentence, so the grid fits under it */
+  @media (min-width: 761px) and (max-height: 800px) {
+    .hero__title {
+      font-size: 52px;
+    }
+  }
+
   @media (min-width: 761px) and (max-height: 720px) {
     .hero__title {
-      font-size: 50px;
+      font-size: 48px;
     }
   }
 
@@ -243,8 +257,12 @@ const [before, middle, after] = t.hero.title;
 
     .hero__main {
       inset-block-start: 66px;
-      block-size: calc(68% - 66px);
+      block-size: calc(89% - 132px);
       padding-inline: 20px;
+    }
+
+    .hero__main > :global(.stack) {
+      margin-block-start: 32px;
     }
 
     .hero__title {
@@ -258,6 +276,42 @@ const [before, middle, after] = t.hero.title;
 
     .hero__scroll {
       display: none;
+    }
+  }
+
+  /* short phones: a smaller sentence and less space, so the grid still fits */
+  @media (max-width: 760px) and (max-height: 760px) {
+    .hero__title {
+      font-size: 34px;
+    }
+
+    .hero__cta {
+      margin-block-start: 22px;
+    }
+
+    .hero__main > :global(.stack) {
+      margin-block-start: 24px;
+    }
+  }
+
+  @media (min-width: 761px) and (max-height: 720px) {
+    .hero__main > :global(.stack) {
+      margin-block-start: 28px;
+    }
+  }
+
+  /* very short windows, like a phone on its side */
+  @media (min-width: 761px) and (max-height: 660px) {
+    .hero__title {
+      font-size: 44px;
+    }
+
+    .hero__cta {
+      margin-block-start: 22px;
+    }
+
+    .hero__main > :global(.stack) {
+      margin-block-start: 20px;
     }
   }
 

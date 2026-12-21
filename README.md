@@ -42,8 +42,10 @@ Everything the slider shows comes from `src/designs.ts`.
 3. Add its kind and text, in every language, under `projects.items` in
    `src/i18n/ui.ts`; a phone app also names its three screens.
 
-Built products are not in Projects: they are the stops in Experience, under
-`experience.jobs` in `src/i18n/ui.ts`.
+Built products are not in Projects: they are the buoys on the Experience chart.
+Their words are under `experience.jobs` in `src/i18n/ui.ts`; where each buoy
+sits on the chart, on a computer and on a phone, is in
+`src/components/Experience.astro`.
 
 ## Layout
 
