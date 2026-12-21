@@ -1,0 +1,238 @@
+---
+/**
+ * About, the "Open" option from the canvas: the portrait stands free in the
+ * water on the left, the words sit on the page with no boxes on the right.
+ *
+ * The portrait fades out instead of ending on an edge. On a computer the
+ * shoulders fade to the sides and the bottom fades into the rings; on a phone,
+ * where the figure is narrower, an oval does the same job. Both are masks on
+ * the picture, so nothing is drawn over it.
+ */
+import { Image } from 'astro:assets';
+import portrait from '../assets/portrait.webp';
+import Logos from './Logos.astro';
+import { useTranslations } from '../i18n/utils';
+
+const t = useTranslations(Astro.currentLocale);
+---
+
+<section class="about" id="about">
+  <Logos items={[{ logo: 'react', slot: 1 }, { logo: 'nextjs', slot: 2 }, { logo: 'postgresql', slot: 3 }]} />
+  <h2 class="visually-hidden">{t.about.heading}</h2>
+
+  <div class="about__grid">
+    <figure class="about__fig rise">
+      <svg viewBox="0 0 520 260" aria-hidden="true">
+        <ellipse cx="260" cy="176" rx="120" ry="26" fill="none" stroke="#75D1FF" stroke-opacity="0.34"></ellipse>
+        <ellipse cx="260" cy="176" rx="190" ry="44" fill="none" stroke="#75D1FF" stroke-opacity="0.22"></ellipse>
+        <ellipse cx="260" cy="176" rx="262" ry="62" fill="none" stroke="#75D1FF" stroke-opacity="0.14"></ellipse>
+        <ellipse cx="260" cy="176" rx="340" ry="82" fill="none" stroke="#75D1FF" stroke-opacity="0.08"></ellipse>
+        <ellipse class="ripple" cx="260" cy="176" rx="190" ry="44" fill="none" stroke="#75D1FF" stroke-opacity="0"></ellipse>
+        <circle cx="64" cy="166" r="8" fill="#75D1FF" fill-opacity="0.16"></circle>
+        <circle cx="64" cy="166" r="3" fill="#75D1FF"></circle>
+        <circle cx="470" cy="150" r="8" fill="#75D1FF" fill-opacity="0.16"></circle>
+        <circle cx="470" cy="150" r="3" fill="#75D1FF"></circle>
+      </svg>
+      <Image src={portrait} alt={t.about.portraitAlt} widths={[400, 756]} sizes="(max-width: 760px) 330px, 400px" loading="lazy" />
+    </figure>
+
+    <div class="rise" data-anim-delay="90">
+      <p class="about__lead">{t.about.lead}</p>
+      <p class="about__body">{t.about.body}</p>
+      <dl class="about__facts">
+        {t.about.facts.map((fact) => (
+          <div>
+            <dt>{fact.label}</dt>
+            <dd>{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <a class="action about__action" href="#projects">
+        <span class="action__label">{t.about.action}</span>
+        <svg class="action__arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 8h10m0 0-4-4m4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about {
+    position: relative;
+    padding: 128px clamp(20px, 5vw, 64px);
+    overflow: hidden;
+  }
+
+  .about__grid {
+    position: relative;
+    z-index: 2;
+    max-inline-size: 1024px;
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    gap: 64px;
+    align-items: center;
+  }
+
+  .about__fig {
+    position: relative;
+    block-size: 560px;
+    margin: 0;
+  }
+
+  .about__fig svg {
+    position: absolute;
+    inset-inline-start: -40px;
+    inset-block-end: 0;
+    inline-size: calc(100% + 80px);
+    block-size: 260px;
+    max-inline-size: none;
+    overflow: visible;
+  }
+
+  .about__fig img {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    inline-size: 100%;
+    block-size: auto;
+    -webkit-mask-image:
+      linear-gradient(90deg, transparent 0%, #000 26%, #000 74%, transparent 100%),
+      linear-gradient(180deg, #000 54%, transparent 82%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(90deg, transparent 0%, #000 26%, #000 74%, transparent 100%),
+      linear-gradient(180deg, #000 54%, transparent 82%);
+    mask-composite: intersect;
+  }
+
+  .ripple {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ripple 6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  @keyframes ripple {
+    from {
+      transform: scale(0.62);
+      stroke-opacity: 0.55;
+    }
+    to {
+      transform: scale(1.5);
+      stroke-opacity: 0;
+    }
+  }
+
+  .about__lead {
+    color: var(--ink);
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .about__body {
+    margin-block-start: 24px;
+    max-inline-size: 620px;
+    color: var(--frost);
+    font-size: 19px;
+    line-height: 1.75;
+  }
+
+  .about__facts {
+    margin-block-start: 44px;
+    padding-block-start: 24px;
+    border-block-start: 1px solid rgb(var(--frost-ch) / 0.14);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .about__facts dt {
+    color: var(--ink-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .about__facts dd {
+    margin: 8px 0 0;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .about__action {
+    margin-block-start: 36px;
+  }
+
+  @media (max-width: 1000px) and (min-width: 761px) {
+    .about__grid {
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 48px;
+    }
+
+    .about__fig {
+      block-size: 460px;
+    }
+
+    .about__lead {
+      font-size: 30px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .about {
+      padding: 80px 20px;
+    }
+
+    .about__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+
+    .about__fig {
+      inline-size: 100%;
+      max-inline-size: 330px;
+      block-size: 400px;
+      margin-inline: auto;
+    }
+
+    /* an oval suits the narrower figure better than side fades */
+    .about__fig img {
+      -webkit-mask-image:
+        radial-gradient(55% 72% at 50% 34%, #000 55%, transparent 100%),
+        linear-gradient(180deg, #000 52%, transparent 80%);
+      mask-image:
+        radial-gradient(55% 72% at 50% 34%, #000 55%, transparent 100%),
+        linear-gradient(180deg, #000 52%, transparent 80%);
+    }
+
+    .about__lead {
+      font-size: 27px;
+    }
+
+    .about__body {
+      font-size: 17px;
+    }
+
+    .about__facts {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 0;
+    }
+
+    .about__facts div {
+      padding-block: 16px;
+      border-block-end: 1px solid rgb(var(--frost-ch) / 0.14);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ripple {
+      animation: none;
+    }
+  }
+</style>

@@ -1,8 +1,8 @@
 /**
  * The one invariant nothing could check from source: the hero occupies exactly
- * one viewport. It is declared in Hero.astro and *spent* by StackGrid.astro,
- * which does not know it exists — raise `--tile` there and the photograph
- * re-crops, with the failure landing in a different file from the edit.
+ * one viewport. Hero.astro sets it, but a min or max height there, or a font
+ * size that pushes the sentence past the sky, would break it on some screens
+ * only, and the photograph would re-crop.
  *
  * Needs a browser, so it is not part of `npm test`. Run: npm run check:render
  */
@@ -29,8 +29,7 @@ f.onload=()=>{const d=f.contentDocument,w=f.contentWindow;
  [...d.images].forEach(i=>{i.loading='eager';i.decoding='sync';i.src=i.src;});
  setTimeout(()=>{const hero=d.querySelector('.hero');
   document.title=JSON.stringify({hero:Math.round(hero.getBoundingClientRect().height),
-    viewport:w.innerHeight, sentinel:Math.round(d.querySelector('[data-hero-end]').getBoundingClientRect().top),
-    bar:Math.round(d.querySelector('[data-bar]').getBoundingClientRect().height)});},2500);};
+    viewport:w.innerHeight});},2500);};
 </script>`);
 
 const server = spawn('npx', ['astro', 'preview', '--port', String(PORT)], { stdio: 'ignore', detached: true });
@@ -46,18 +45,12 @@ try {
       );
       const m = JSON.parse(dom.match(/<title>([^<]*)/)[1]);
       const ok = m.hero === m.viewport;
-      // The bar's rendered height includes its 1px bottom border, so the
-      // sentinel sitting at --bar-height is one short of the border box.
-      const sentinelOk = Math.abs(m.sentinel - m.bar) <= 1;
-      console.log(
-        `  ${locale.padEnd(5)} ${w}x${h}  hero ${m.hero} / viewport ${m.viewport}  ${ok ? 'ok' : 'FAIL'}` +
-        `   sentinel ${m.sentinel} / bar ${m.bar}  ${sentinelOk ? 'ok' : 'FAIL'}`,
-      );
-      if (!ok || !sentinelOk) failed++;
+      console.log(`  ${locale.padEnd(5)} ${w}x${h}  hero ${m.hero} / viewport ${m.viewport}  ${ok ? 'ok' : 'FAIL'}`);
+      if (!ok) failed++;
     }
   }
 } finally {
   try { process.kill(-server.pid); } catch {}
 }
 if (failed) { console.log(`\n  ${failed} viewport(s) failed`); process.exit(1); }
-console.log('\n  hero fills exactly one viewport everywhere; sentinel sits on the bar edge');
+console.log('\n  hero fills exactly one viewport everywhere');

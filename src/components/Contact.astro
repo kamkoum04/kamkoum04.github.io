@@ -25,6 +25,7 @@
 import { Image } from 'astro:assets';
 import night from '../assets/night-water.jpg';
 import { site } from '../site';
+import Logos from './Logos.astro';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
@@ -44,6 +45,7 @@ const fields = [
 ---
 
 <section id="contact" class="contact">
+  <Logos items={[{ logo: 'github', slot: 10 }, { logo: 'springboot', slot: 11 }]} />
   <Image
     class="contact__media"
     src={night}

@@ -76,7 +76,7 @@ test('French uses its own spacing before ? ! ; and :', () => {
 });
 
 test('no translated string can break the SVG it is interpolated into', () => {
-  // WhyPartner and WhatWeBuild interpolate alt text into an aria-label inside a
+  // WhatWeBuild interpolates alt text into an aria-label inside a
   // template string that is then set:html — with no escaping. A double quote in
   // any of these strings silently breaks the markup. Today they use the curly
   // apostrophe, so it works by luck; this is the guard.

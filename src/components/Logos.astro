@@ -1,0 +1,104 @@
+---
+/**
+ * Two or three technology logos floating around a section's heading, tilted a
+ * little, as on the design canvas. Pure decoration: the whole box is
+ * aria-hidden and ignores the pointer, except for each tile, which keeps its
+ * title as a tooltip.
+ *
+ * The box is centred and at most 1280px wide, so on a wide window the logos
+ * stay near the words they decorate instead of drifting to the screen edges.
+ * Each place (`slot`) is fixed per section and has its own phone position.
+ */
+import { logos, type LogoKey } from '../logos';
+
+interface Props {
+  items: { logo: LogoKey; slot: number }[];
+}
+const { items } = Astro.props;
+---
+
+<div class="lg-box" aria-hidden="true">
+  {
+    items.map(({ logo, slot }) => (
+      <span class={`lg lg-${slot}`} title={logos[logo].title} set:html={logos[logo].svg} />
+    ))
+  }
+</div>
+
+<style>
+  .lg-box {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin-inline: auto;
+    max-inline-size: 1280px;
+    pointer-events: none;
+  }
+
+  .lg {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1 / 1;
+    border-radius: 26%;
+    background: rgb(var(--tile-ch) / 0.8);
+    border: 1px solid rgb(var(--frost-ch) / 0.16);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+    pointer-events: auto;
+  }
+
+  .lg > :global(svg) {
+    display: block;
+    inline-size: 48%;
+    block-size: 48%;
+  }
+
+  .lg :global(.lg-brand) {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .lg :global(.lg-brand svg) {
+    display: block;
+    inline-size: 58%;
+    block-size: auto;
+  }
+
+  /* About */
+  .lg-1 { right: 104px; top: 40px; inline-size: 64px; transform: rotate(8deg); }
+  .lg-2 { left: 92px; top: 56px; inline-size: 52px; transform: rotate(-7deg); }
+  .lg-3 { right: 136px; bottom: 54px; inline-size: 56px; transform: rotate(-6deg); }
+  /* What I do: placed by share of the section, so they keep their place around the heading */
+  .lg-4 { left: 18.125%; top: 10.367%; inline-size: 64px; transform: rotate(-8deg); }
+  .lg-5 { left: 78.438%; top: 9.071%; inline-size: 56px; transform: rotate(7deg); }
+  .lg-6 { left: 86.719%; top: 21.166%; inline-size: 44px; transform: rotate(-5deg); }
+  /* Experience */
+  .lg-7 { right: 176px; top: 70px; inline-size: 64px; transform: rotate(7deg); }
+  .lg-8 { right: 336px; top: 124px; inline-size: 44px; transform: rotate(-6deg); }
+  .lg-9 { right: 104px; bottom: 60px; inline-size: 52px; transform: rotate(-8deg); }
+  /* Contact: on the water, either side of the pool */
+  .lg-10 { left: 12.5%; top: 75.641%; inline-size: 60px; transform: rotate(-7deg); }
+  .lg-11 { left: 86.719%; top: 76.923%; inline-size: 48px; transform: rotate(6deg); }
+
+  /* When the contact form drops under the words, the two logos move down to the pool */
+  @media (min-width: 761px) and (max-width: 900px) {
+    .lg-10 { left: 6%; top: auto; bottom: 118px; }
+    .lg-11 { left: auto; right: 6%; top: auto; bottom: 128px; }
+  }
+
+  @media (max-width: 760px) {
+    .lg-1 { left: calc(50% + 111px); right: auto; top: 104px; bottom: auto; inline-size: 48px; }
+    .lg-2 { left: calc(50% - 167px); right: auto; top: 176px; bottom: auto; inline-size: 40px; }
+    .lg-3 { left: calc(50% + 123px); right: auto; top: 1124px; bottom: auto; inline-size: 44px; }
+    .lg-4 { left: calc(50% - 165px); right: auto; top: 64px; bottom: auto; inline-size: 44px; }
+    .lg-5 { left: calc(50% + 121px); right: auto; top: 56px; bottom: auto; inline-size: 44px; }
+    .lg-6 { display: none; }
+    .lg-7 { left: calc(50% + 123px); right: auto; top: 66px; bottom: auto; inline-size: 48px; }
+    .lg-8 { left: calc(50% + 73px); right: auto; top: 18px; bottom: auto; inline-size: 36px; }
+    .lg-9 { display: none; }
+    .lg-10 { left: calc(50% + 121px); right: auto; top: 40px; bottom: auto; inline-size: 48px; }
+    .lg-11 { left: calc(50% + 55px); right: auto; top: 22px; bottom: auto; inline-size: 34px; }
+  }
+</style>

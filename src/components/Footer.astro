@@ -44,7 +44,7 @@ const here = Astro.url.pathname;
 const year = new Date().getFullYear();
 ---
 
-<footer class="foot">
+<footer class="foot" id="footer">
   <Image class="foot__chevron" src={chevron} alt="" widths={[720, 1100, 1600]} sizes="60vw" loading="lazy" />
 
   <div class="shell foot__inner">
@@ -62,7 +62,7 @@ const year = new Date().getFullYear();
     <nav class="foot__group foot__group--index" aria-label={t.nav.footer}>
       <h2 class="foot__label">{t.footer.index}</h2>
       <ul class="foot__links">
-        {t.nav.items.map((item) => (
+        {t.footer.items.map((item) => (
           <li>
             <a class="tap" href={item.href}>{item.label}</a>
           </li>

@@ -28,30 +28,31 @@ ratios computed from the tokens in `src/styles/global.css`, key parity between
 locales, French spacing rules, that every `href="#…"` resolves, and that the
 shipped page loads no third-party scripts (the footer tells visitors it doesn't).
 
-`checks/projects.test.mjs` covers the Projects window: the data in `src/work.ts`,
-the state and the card positions in `src/finder.ts`, and the built markup.
+`checks/projects.test.mjs` covers the Projects slider: the list in
+`src/designs.ts`, its words in every language, and the built markup.
 
-## Adding a work to the Projects window
+## Adding a design to Projects
 
-Everything the window shows comes from `src/work.ts`.
+Everything the slider shows comes from `src/designs.ts`.
 
-1. Put the picture in `src/assets/work/<folder id>/`, for example
-   `src/assets/work/dashboards/sales.png`.
-2. Add an entry to that folder's `works` list in `src/work.ts`. The comment at
-   the top of the file shows the shape.
+1. Put the picture in `src/assets/designs/`, named after the design's id, for
+   example `src/assets/designs/sales.webp`. A phone app also needs its three
+   screens, `sales-1.webp` to `sales-3.webp`.
+2. Add a line for it in `src/designs.ts`, in the shape of the others.
+3. Add its kind and text, in every language, under `projects.items` in
+   `src/i18n/ui.ts`; a phone app also names its three screens.
 
-A folder with fewer works than `PLACES` shows a "Coming soon" card for each
-missing one. Set `PLACES` to `0` to show real works only; a folder with nothing
-to show then leaves the window.
+Built products are not in Projects: they are the stops in Experience, under
+`experience.jobs` in `src/i18n/ui.ts`.
 
 ## Layout
 
 ```
 src/components/   the sections
 src/wordmark.ts   where the mark goes in the name: Hamza [K]amkoum
-src/work.ts       the folders and works of the Projects window
-src/finder.ts     how that window moves: its states and its card positions
-src/assets/work/  the pictures of those works
+src/designs.ts    the designs in the Projects slider
+src/logos.ts      the technology logos beside the section headings
+src/assets/designs/  the pictures of those designs
 src/i18n/         every string, both locales
 src/styles/       design tokens
 checks/           the assertions
@@ -64,8 +65,5 @@ PRODUCT.md        who this is for and what it must not do
 
 ## Known issues
 
-- `npm run check:render` fails at 1440×700 and 390×780: the hero exceeds one
-  viewport, so the photograph re-crops. Pre-existing, tracked in
-  `.wayfinder/tickets/012-hero-overflows-short-viewports.md`.
 - The contact form endpoint is not set. It is set in `src/site.ts` and the form
   is visibly marked as not connected in the page.

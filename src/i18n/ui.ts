@@ -42,60 +42,38 @@ const en = {
     items: [
       { href: '#build', label: 'What I do' },
       { href: '#projects', label: 'Projects' },
-      { href: '#certifications', label: 'Certifications' },
+      { href: '#work', label: 'Experience' },
       { href: '#contact', label: 'Contact' },
     ],
   },
 
   hero: {
-    title: 'Software, from the first screen to production.',
-    lede: 'I am Hamza Kamkoum, a software engineer. I design the interface, build it with its backend, then deploy it and keep it secure.',
+    label: 'Introduction',
+    /* One sentence, cut in three around the two small pictures set inside it:
+       his face after the first part, a screen after the second, and icons for
+       code, cloud and security at the end. Read aloud, it is one sentence. */
+    title: ['I’m', 'Hamza, and I build software from the first screen', 'to production'],
     cta: 'Get in touch',
+    scroll: 'Scroll to see my work',
     imageAlt:
       'A still dark sea at night, ringed by concentric ripples around a glowing pool of blue light, with a pale horizon beyond.',
-    stackLabel: 'Technologies I work with',
   },
 
   art: {
     devices: 'A desktop screen and a phone drawn in outline, sharing one interface',
   },
 
-  why: {
-    heading: 'How I work',
-    intro:
-      'One person from the first diagram to the running system, so the design, the code and the infrastructure agree with each other.',
-    cards: {
-      scale: {
-        title: 'Designed for scale',
-        body: 'Clear service boundaries, real migrations, and load paths considered before they matter. Scaling later is a decision made early, or it is a rewrite.',
-        alt: 'Three isometric stacks of increasing height, rising from left to right',
-      },
-      global: {
-        title: 'Built to stay up',
-        body: 'Several control-plane nodes, a load balancer in front, and rollouts that can be undone. I have built this on DigitalOcean with Terraform and Ansible.',
-        alt: 'A wireframe globe with lit regions and a tilted orbit passing around it',
-      },
-      support: {
-        title: 'A direct line',
-        body: 'You talk to the person who wrote the code and runs the cluster. No ticket queue in between, during the build or after it.',
-        alt: 'A direct signal between two points, with a queue crossed out below',
-      },
-      ecosystem: {
-        title: 'Connected systems',
-        body: 'A product rarely lives alone. I connect it to the authentication, storage, data and messaging services around it, with integrations that are documented and testable.',
-        alt: 'A core system with three tilted orbits, each carrying a connected service',
-      },
-      ai: {
-        title: 'Agentic AI, applied',
-        body: 'Multi-agent flows with Google ADK, Gemini and local Ollama models, used where they improve the product and measured after they ship.',
-        alt: 'A constructed robot face with a lit visor, flanked by the four-pointed spark used to mark AI',
-      },
-      creative: {
-        title: 'Design before code',
-        body: 'I think the system through before I write it: the data, the queues, the failure cases. And if I do something twice, I script it.',
-        alt: 'A lamp with a lit filament, casting light',
-      },
-    },
+  about: {
+    heading: 'About me',
+    portraitAlt: 'Hamza Kamkoum, drawn as a 3D portrait',
+    lead: 'I’m Hamza Kamkoum, a software engineer who builds products end to end, from the first screen to production.',
+    body: 'I work with product teams to turn business problems into secure, reliable software, and I add AI where it brings clear value.',
+    facts: [
+      { label: 'Degree', value: 'Computer engineering, TEK-UP' },
+      { label: 'Certifications', value: '6 exams: Kubernetes, AWS, Terraform, Linux' },
+      { label: 'Based in', value: 'Tunisia' },
+    ],
+    action: 'See my projects',
   },
 
   build: {
@@ -122,29 +100,82 @@ const en = {
     },
   },
 
+  /* Products shipped at each company. They are the stops on that company's
+     path, so built work lives here and Projects shows design work. */
+  experience: {
+    heading: 'Where I’ve worked',
+    jobs: [
+      {
+        company: 'Aidodev',
+        role: 'Software Engineer',
+        dates: 'Feb 2026 – Dec 2026',
+        items: [
+          { title: 'Bivouac', text: 'A car-rental platform.', tags: 'Next.js · Express · Cloud Run · Terraform' },
+          { title: 'Carma', text: 'A back office for rental agencies: fleet, customers, prices and rentals.', tags: 'Next.js · NestJS · Supabase' },
+          { title: 'BodyGo', text: 'A fitness platform for gyms, coaches and athletes.', tags: 'Next.js · Supabase' },
+          { title: 'Hallouchka', text: 'An online shop and back office for a children’s clothing brand in Tunis.', tags: 'Next.js · Supabase' },
+          { title: 'CIAG Concept', text: 'A website for a structural engineering firm in Tunis.', tags: 'Vite · VanJS · Firebase' },
+        ],
+      },
+      {
+        company: 'Activiity',
+        role: 'Software Engineer',
+        dates: 'Jul 2026 – Dec 2026',
+        lede: 'Top contributor to the Activity Center desktop app, for Windows, macOS and Linux.',
+        tags: 'Electron · TypeScript',
+        items: [
+          { title: 'Release pipeline', text: 'One build for three environments. Installers for Windows, macOS and Linux, and updates inside the app.' },
+          { title: 'Smaller installer', text: 'AI models now download on first run, and about 327 MB of unused libraries are gone.' },
+          { title: 'Loc-IMMO', text: 'An app to manage rental flats in France. I added it to the desktop app, in its own secure pane, with a one-time-code login.' },
+          { title: 'Smart Paysage', text: 'A planning app for landscapers. I added it to the desktop app too, with the same Activity Center login.' },
+        ],
+      },
+    ],
+    next: 'Your project could be next.',
+    cta: 'Get in touch',
+  },
+
+  /* The design work in the Projects slider. Names are in src/designs.ts and
+     stay the same in every language. {name}, {n}, {a} and the like are
+     replaced on the page. */
   projects: {
     heading: 'Projects',
-    folders: 'Folders',
-    /* An empty place: a card that is waiting for its work. The sample strings
-       stand where that work's own title, text and tools will go, so the layout
-       can be judged before the work exists. */
-    soon: 'Coming soon',
-    sample: {
-      title: 'Work title',
-      text: 'A short text about this work.',
-      tool: 'Tool',
+    groupsLabel: 'Show a group',
+    all: 'All',
+    dash: 'Dashboards',
+    app: 'Phone apps',
+    ai: 'AI agents',
+    soon: 'Soon',
+    open: 'Open full view',
+    back: 'Back to projects',
+    previous: 'Previous project',
+    next: 'Next project',
+    kindDash: 'Dashboard',
+    kindApp: 'Phone app',
+    dashMeta: 'Desktop and phone layouts',
+    appMeta: '{a}, {b} and {c} screens',
+    altDash: '{name} dashboard, desktop layout',
+    altApp: '{name} app: three screens side by side',
+    screenAlt: '{name} app, {screen} screen',
+    status: '{name}, {n} of {total}.',
+    statusOpen: '{name}, open in full.',
+    items: {
+      sagewell: { kind: 'Personal finance', desc: 'Spending, budget, cards and transfers in one view.' },
+      studiolo: { kind: 'Online learning', desc: 'Lessons, a weekly schedule and course progress.' },
+      nebbia: { kind: 'Cloud file storage', desc: 'Folders, recent files, storage and uploads.' },
+      cartwell: { kind: 'Shop sales', desc: 'Sales, orders, best sellers and sales by channel.' },
+      duskline: { kind: 'Personal planner', desc: 'Goals, tasks and weekly progress, in dark mode.' },
+      pinlist: { kind: 'Hiring admin', desc: 'Users, jobs and applications, with approvals and a job table.' },
+      groveway: { kind: 'Team projects', desc: 'Projects, team, reminders and a time tracker.' },
+      portline: { kind: 'Cloud deployments', desc: 'A deploy pipeline, latency, services, cost and incidents.' },
+      veyra: { kind: 'Health care', desc: 'Visits, vitals and booking a doctor.', screens: ['Home', 'Care', 'Doctor'] },
+      margin: { kind: 'Bookshop', desc: 'Browse books, pick a format and check out.', screens: ['Home', 'Book', 'Bag'] },
+      halve: { kind: 'Split bills', desc: 'Shared groups, balances and settling up.', screens: ['Home', 'Group', 'Settle up'] },
+      kiosko: { kind: 'Shop owner', desc: 'Daily sales, orders and payments for a small shop.', screens: ['Today', 'Payments', 'Actions'] },
+      daybook: { kind: 'Day planner', desc: 'A day and a week view, and quick new events.', screens: ['Today', 'Week', 'New event'] },
+      fuelwise: { kind: 'Food and activity', desc: 'Meals, water, steps and calories for the day.', screens: ['Home', 'Stats', 'Log'] },
+      encore: { kind: 'Event tickets', desc: 'Find events, pick seats and keep the ticket.', screens: ['Discover', 'Event', 'Ticket'] },
     },
-    /* "Work 2": the name of a work that has no title yet, and "2 of 5". */
-    work: 'Work',
-    of: 'of',
-    tools: 'Tools',
-    visit: 'Open the live site',
-    /* the three lights of the window, and the arrows */
-    close: 'Close the folder',
-    back: 'Back to the works',
-    full: 'Full screen',
-    previous: 'Previous work',
-    next: 'Next work',
   },
 
   certs: {
@@ -156,6 +187,13 @@ const en = {
     index: 'Sections',
     reach: 'Reach me',
     backToTop: 'Back to top',
+    items: [
+      { href: '#build', label: 'What I do' },
+      { href: '#work', label: 'Experience' },
+      { href: '#projects', label: 'Projects' },
+      { href: '#certifications', label: 'Certifications' },
+      { href: '#contact', label: 'Contact' },
+    ],
     /* A colophon: true statements about how this site is made. Every claim
        must stay true: no analytics or cookies are loaded anywhere. */
     colophon: 'Set in Manrope. Built with Astro, served as static files. No analytics, no cookies, no trackers.',
@@ -205,60 +243,35 @@ const fr = {
     items: [
       { href: '#build', label: 'Ce que je fais' },
       { href: '#projects', label: 'Projets' },
-      { href: '#certifications', label: 'Certifications' },
+      { href: '#work', label: 'Parcours' },
       { href: '#contact', label: 'Contact' },
     ],
   },
 
   hero: {
-    title: 'Du logiciel, du premier écran à la production.',
-    lede: "Je suis Hamza Kamkoum, ingénieur logiciel. Je conçois l'interface, je la développe avec son backend, puis je la déploie et je la sécurise.",
+    label: 'Présentation',
+    title: ['Je suis', 'Hamza, et je crée des logiciels du premier écran', 'jusqu’à la production'],
     cta: 'Me contacter',
+    scroll: 'Défiler pour voir mon travail',
     imageAlt:
       "Une mer sombre et immobile la nuit, cernée de rides concentriques autour d'un bassin de lumière bleue, avec un horizon pâle au loin.",
-    stackLabel: "Les technologies que j'utilise",
   },
 
   art: {
     devices: 'Un écran de bureau et un téléphone dessinés au trait, partageant une même interface',
   },
 
-  why: {
-    heading: 'Ma façon de travailler',
-    intro:
-      "Une seule personne du premier schéma au système en production : la conception, le code et l'infrastructure restent cohérents.",
-    cards: {
-      scale: {
-        title: "Conçu pour l'échelle",
-        body: "Des frontières de services claires, de vraies migrations, et les chemins de charge pensés avant qu'ils ne comptent. Passer à l'échelle plus tard, cela se décide tôt, sinon c'est une réécriture.",
-        alt: 'Trois piles isométriques de hauteur croissante, montant de gauche à droite',
-      },
-      global: {
-        title: 'Fait pour rester en ligne',
-        body: "Plusieurs nœuds de contrôle, un répartiteur de charge devant, et des déploiements que l'on peut annuler. Je l'ai construit sur DigitalOcean avec Terraform et Ansible.",
-        alt: 'Un globe filaire aux régions éclairées, traversé par une orbite inclinée',
-      },
-      support: {
-        title: 'Un contact direct',
-        body: "Vous parlez à la personne qui a écrit le code et qui fait tourner le cluster. Aucune file de tickets entre nous, pendant la construction comme après.",
-        alt: 'Un signal direct entre deux points, avec une file d’attente barrée en dessous',
-      },
-      ecosystem: {
-        title: 'Des systèmes connectés',
-        body: "Un produit vit rarement seul. Je le relie aux services d'authentification, de stockage, de données et de messagerie qui l'entourent, avec des intégrations documentées et testables.",
-        alt: 'Un système central entouré de trois orbites inclinées, chacune portant un service connecté',
-      },
-      ai: {
-        title: 'IA agentique, appliquée',
-        body: "Des flux multi-agents avec Google ADK, Gemini et des modèles Ollama locaux, utilisés là où ils améliorent le produit et mesurés une fois livrés.",
-        alt: 'Un visage de robot construit, à la visière éclairée, encadré par l’étincelle à quatre branches qui signale l’IA',
-      },
-      creative: {
-        title: 'Concevoir avant de coder',
-        body: "Je pense le système avant de l'écrire : les données, les files, les cas de panne. Et ce que je fais deux fois, je l'automatise.",
-        alt: 'Une lampe au filament allumé, projetant sa lumière',
-      },
-    },
+  about: {
+    heading: 'À propos',
+    portraitAlt: 'Hamza Kamkoum, dessiné en portrait 3D',
+    lead: 'Je suis Hamza Kamkoum, ingénieur logiciel. Je construis des produits de bout en bout, du premier écran à la production.',
+    body: 'Je travaille avec les équipes produit pour transformer des problèmes métier en logiciels sûrs et fiables, et j’ajoute de l’IA là où elle apporte une vraie valeur.',
+    facts: [
+      { label: 'Diplôme', value: 'Génie informatique, TEK-UP' },
+      { label: 'Certifications', value: '6 examens : Kubernetes, AWS, Terraform, Linux' },
+      { label: 'Basé en', value: 'Tunisie' },
+    ],
+    action: 'Voir mes projets',
   },
 
   build: {
@@ -285,24 +298,77 @@ const fr = {
     },
   },
 
+  experience: {
+    heading: 'Où j’ai travaillé',
+    jobs: [
+      {
+        company: 'Aidodev',
+        role: 'Ingénieur logiciel',
+        dates: 'févr. 2026 – déc. 2026',
+        items: [
+          { title: 'Bivouac', text: 'Une plateforme de location de voitures.', tags: 'Next.js · Express · Cloud Run · Terraform' },
+          { title: 'Carma', text: 'Un back-office pour les agences de location : flotte, clients, tarifs et locations.', tags: 'Next.js · NestJS · Supabase' },
+          { title: 'BodyGo', text: 'Une plateforme de fitness pour les salles, les coachs et les sportifs.', tags: 'Next.js · Supabase' },
+          { title: 'Hallouchka', text: 'Une boutique en ligne et son back-office pour une marque de vêtements pour enfants, à Tunis.', tags: 'Next.js · Supabase' },
+          { title: 'CIAG Concept', text: 'Un site web pour un bureau d’études en structure, à Tunis.', tags: 'Vite · VanJS · Firebase' },
+        ],
+      },
+      {
+        company: 'Activiity',
+        role: 'Ingénieur logiciel',
+        dates: 'juil. 2026 – déc. 2026',
+        lede: 'Principal contributeur de l’application de bureau Activity Center, pour Windows, macOS et Linux.',
+        tags: 'Electron · TypeScript',
+        items: [
+          { title: 'Chaîne de livraison', text: 'Un seul build pour trois environnements. Des installeurs pour Windows, macOS et Linux, et des mises à jour dans l’application.' },
+          { title: 'Un installeur plus léger', text: 'Les modèles d’IA se téléchargent au premier lancement, et environ 327 Mo de bibliothèques inutiles ont disparu.' },
+          { title: 'Loc-IMMO', text: 'Une application pour gérer des logements en location en France. Je l’ai ajoutée à l’application de bureau, dans son propre panneau sécurisé, avec une connexion par code à usage unique.' },
+          { title: 'Smart Paysage', text: 'Une application de planning pour les paysagistes. Je l’ai aussi ajoutée à l’application de bureau, avec la même connexion Activity Center.' },
+        ],
+      },
+    ],
+    next: 'Votre projet pourrait être le prochain.',
+    cta: 'Me contacter',
+  },
+
   projects: {
     heading: 'Projets',
-    folders: 'Dossiers',
+    groupsLabel: 'Afficher un groupe',
+    all: 'Tous',
+    dash: 'Tableaux de bord',
+    app: 'Applis mobiles',
+    ai: 'Agents IA',
     soon: 'Bientôt',
-    sample: {
-      title: 'Titre de la réalisation',
-      text: 'Un court texte sur cette réalisation.',
-      tool: 'Outil',
+    open: 'Voir en grand',
+    back: 'Retour aux projets',
+    previous: 'Projet précédent',
+    next: 'Projet suivant',
+    kindDash: 'Tableau de bord',
+    kindApp: 'Appli mobile',
+    dashMeta: 'Versions ordinateur et téléphone',
+    appMeta: 'Écrans {a}, {b} et {c}',
+    altDash: 'Tableau de bord {name}, version ordinateur',
+    altApp: 'Application {name} : trois écrans côte à côte',
+    screenAlt: 'Application {name}, écran {screen}',
+    status: '{name}, {n} sur {total}.',
+    statusOpen: '{name}, affiché en grand.',
+    items: {
+      sagewell: { kind: 'Finances personnelles', desc: 'Dépenses, budget, cartes et virements en une seule vue.' },
+      studiolo: { kind: 'Formation en ligne', desc: 'Cours, planning de la semaine et progression.' },
+      nebbia: { kind: 'Stockage de fichiers', desc: 'Dossiers, fichiers récents, espace et envois.' },
+      cartwell: { kind: 'Ventes d’une boutique', desc: 'Ventes, commandes, meilleures ventes et ventes par canal.' },
+      duskline: { kind: 'Agenda personnel', desc: 'Objectifs, tâches et progression de la semaine, en mode sombre.' },
+      pinlist: { kind: 'Admin du recrutement', desc: 'Utilisateurs, offres et candidatures, avec validations et tableau des offres.' },
+      groveway: { kind: 'Projets d’équipe', desc: 'Projets, équipe, rappels et suivi du temps.' },
+      portline: { kind: 'Déploiements cloud', desc: 'Pipeline de déploiement, latence, services, coûts et incidents.' },
+      veyra: { kind: 'Santé', desc: 'Consultations, constantes et rendez-vous chez le médecin.', screens: ['Accueil', 'Soins', 'Médecin'] },
+      margin: { kind: 'Librairie', desc: 'Parcourir les livres, choisir un format et payer.', screens: ['Accueil', 'Livre', 'Panier'] },
+      halve: { kind: 'Partage de dépenses', desc: 'Groupes, soldes et remboursements.', screens: ['Accueil', 'Groupe', 'Régler'] },
+      kiosko: { kind: 'Commerçant', desc: 'Ventes du jour, commandes et paiements d’une petite boutique.', screens: ['Aujourd’hui', 'Paiements', 'Actions'] },
+      daybook: { kind: 'Agenda', desc: 'Vue du jour, vue de la semaine et ajout rapide d’événements.', screens: ['Aujourd’hui', 'Semaine', 'Nouvel événement'] },
+      fuelwise: { kind: 'Repas et activité', desc: 'Repas, eau, pas et calories de la journée.', screens: ['Accueil', 'Stats', 'Journal'] },
+      encore: { kind: 'Billetterie', desc: 'Trouver un événement, choisir sa place et garder son billet.', screens: ['Découvrir', 'Événement', 'Billet'] },
     },
-    work: 'Réalisation',
-    of: 'sur',
-    tools: 'Outils',
-    visit: 'Voir le site en ligne',
-    close: 'Fermer le dossier',
-    back: 'Revenir aux réalisations',
-    full: 'Plein écran',
-    previous: 'Réalisation précédente',
-    next: 'Réalisation suivante',
   },
 
   certs: {
@@ -314,6 +380,13 @@ const fr = {
     index: 'Sections',
     reach: 'Me joindre',
     backToTop: 'Haut de page',
+    items: [
+      { href: '#build', label: 'Ce que je fais' },
+      { href: '#work', label: 'Parcours' },
+      { href: '#projects', label: 'Projets' },
+      { href: '#certifications', label: 'Certifications' },
+      { href: '#contact', label: 'Contact' },
+    ],
     colophon: "Composé en Manrope. Construit avec Astro, servi en fichiers statiques. Aucune analyse d'audience, aucun cookie, aucun traceur.",
   },
 

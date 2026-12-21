@@ -1,14 +1,27 @@
 ---
+/**
+ * The hero: one big sentence about Hamza, with small pictures set inside it as
+ * words — his face, a screen, and icons for code, cloud and security — over the
+ * night sea.
+ *
+ * It fills exactly one screen. The photograph is object-fit: cover here, so a
+ * taller hero would re-crop it and push the glowing pool out of frame; the
+ * words live in the upper 68% of the frame (the sky) and never on the pool.
+ *
+ * The pictures inside the sentence are aria-hidden: a screen reader reads the
+ * sentence alone. The photograph keeps the class `hero__media`, which the
+ * brand intro waits on before it lifts its curtain.
+ */
 import { Image } from 'astro:assets';
 import night from '../assets/night-water.jpg';
-import { site } from '../site';
-import StackGrid from './StackGrid.astro';
+import face from '../assets/face.webp';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
+const [before, middle, after] = t.hero.title;
 ---
 
-<section class="hero">
+<section class="hero" aria-label={t.hero.label}>
   <Image
     class="hero__media"
     src={night}
@@ -19,178 +32,238 @@ const t = useTranslations(Astro.currentLocale);
     fetchpriority="high"
     quality={84}
   />
+  <div class="hero__shade" aria-hidden="true"></div>
 
-  <div class="hero__scrim" aria-hidden="true"></div>
+  <div class="hero__main">
+    <h1 class="hero__title rise">
+      {before} <span class="tok tok-face" aria-hidden="true"><Image src={face} alt="" width={112} height={112} loading="eager" /></span> {middle} <span class="tok tok-screen" aria-hidden="true"><svg viewBox="0 0 60 38">
+          <circle cx="6" cy="6" r="1.6" fill="#CAF0F8" fill-opacity="0.55"></circle>
+          <circle cx="11" cy="6" r="1.6" fill="#CAF0F8" fill-opacity="0.35"></circle>
+          <circle cx="16" cy="6" r="1.6" fill="#CAF0F8" fill-opacity="0.35"></circle>
+          <rect x="0" y="11" width="60" height="0.8" fill="#CAF0F8" fill-opacity="0.2"></rect>
+          <rect x="6" y="16" width="17" height="16" rx="2.5" fill="#75D1FF" fill-opacity="0.45"></rect>
+          <rect x="28" y="17" width="26" height="3" rx="1.5" fill="#CAF0F8" fill-opacity="0.6"></rect>
+          <rect x="28" y="23.5" width="20" height="3" rx="1.5" fill="#CAF0F8" fill-opacity="0.3"></rect>
+          <rect x="28" y="30" width="14" height="3" rx="1.5" fill="#CAF0F8" fill-opacity="0.3"></rect>
+        </svg></span> {after} <span class="tok tok-stack" aria-hidden="true"><span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="#CAF0F8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5 2.5 8 6 11.5M10 4.5 13.5 8 10 11.5"></path></svg>
+          <svg viewBox="0 0 16 16" fill="none" stroke="#CAF0F8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12.5h6.9a3 3 0 0 0 .3-6 4.2 4.2 0 0 0-8.1 1.1 2.5 2.5 0 0 0 .9 4.9Z"></path></svg>
+          <svg viewBox="0 0 16 16" fill="none" stroke="#CAF0F8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2 3.5 3.8v3.7c0 3 1.9 5.2 4.5 6 2.6-.8 4.5-3 4.5-6V3.8L8 2Z"></path></svg>
+        </span></span>
+    </h1>
 
-  <div class="hero__stage">
-    <div class="hero__content shell">
-      <h1 class="hero__title rise">{t.hero.title}</h1>
-
-      <p class="hero__lede rise" data-anim-delay="90">{t.hero.lede}
-      </p>
-
-      <div class="hero__actions rise" data-anim-delay="180">
-        <a class="cta" href={`mailto:${site.email}`}>
-          {t.hero.cta}
-          <svg class="cta__arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M3 8h10m0 0-4-4m4 4-4 4"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"></path>
-          </svg>
-        </a>
-      </div>
-
-      <StackGrid />
-    </div>
+    <a class="cta hero__cta rise" data-anim-delay="120" href="#contact">
+      {t.hero.cta}
+      <svg class="cta__arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3 8h10m0 0-4-4m4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </a>
   </div>
 
-  <div class="hero__fade" aria-hidden="true"></div>
-  <div class="hero__end" data-hero-end aria-hidden="true"></div>
+  <a class="hero__scroll" href="#about"><i aria-hidden="true"></i>{t.hero.scroll}</a>
 </section>
 
 <style>
   .hero {
     position: relative;
-    min-height: 100svh;
-    display: grid;
-    grid-template-rows: 1fr;
     isolation: isolate;
+    block-size: 100vh;
+    block-size: 100svh;
+    min-block-size: 560px;
+    overflow: hidden;
   }
 
   .hero__media {
     position: absolute;
     inset: 0;
-    z-index: var(--z-media);
-    width: 100%;
-    height: 100%;
+    z-index: -1;
+    inline-size: 100%;
+    block-size: 100%;
     object-fit: cover;
-    /* keep the glowing pool in frame as the viewport gets taller */
+    /* keeps the glowing pool in frame as the screen gets taller */
     object-position: 50% 62%;
   }
 
-  /* The block is biased upward by the trailing padding. Its position is not a
-     preference, it is arithmetic: the photograph's horizon ignites at 55% of the
-     frame, and plain text over that band measures 2.75:1.
-
-     Critically, this padding also keeps the hero at exactly one viewport. The
-     image is object-fit:cover on this container, so if the content ever grows
-     past 100svh the container grows with it and the photograph RE-CROPS: more
-     sky, and the glowing pool pushed out of frame. If you add anything to the
-     hero, reduce this value by the same amount so the total still fits. */
-  .hero__stage {
-    position: relative;
-    z-index: var(--z-content);
-    display: grid;
-    align-items: center;
-    padding-block-start: var(--bar-height);
-    padding-block-end: calc(11svh + var(--bar-height));
-  }
-
-  /* Centring puts the headline over the horizon glow, where white text falls
-     to 4.6:1 and below. This grade darkens the sky and the upper horizon while
-     leaving the glowing pool untouched. Tuned by measurement rather than by
-     eye: it is the lightest grade that keeps the lowest headline line clear of
-     the large-text threshold, so the photograph keeps as much life as possible. */
-  .hero__scrim {
+  /* darkens the sky behind the words, leaves the pool untouched, and lets the
+     photograph dissolve into the page at the bottom instead of ending on a line */
+  .hero__shade {
     position: absolute;
     inset: 0;
-    z-index: var(--z-media);
+    z-index: -1;
     pointer-events: none;
-    background: linear-gradient(
-      180deg,
-      rgb(var(--void-ch) / 0.44) 0%,
-      rgb(var(--void-ch) / 0.4) 38%,
-      rgb(var(--void-ch) / 0.32) 55%,
-      rgb(var(--void-ch) / 0.12) 66%,
-      rgb(var(--void-ch) / 0) 74%
-    );
+    background:
+      linear-gradient(180deg, rgb(2 8 28 / 0) 81%, rgb(2 8 28 / 0.18) 86.7%, rgb(2 8 28 / 0.55) 92.8%, rgb(2 8 28 / 0.88) 97.2%, var(--void) 100%),
+      linear-gradient(180deg, rgb(2 8 28 / 0.5) 0%, rgb(2 8 28 / 0.42) 40%, rgb(2 8 28 / 0.3) 55%, rgb(2 8 28 / 0.1) 66%, rgb(2 8 28 / 0) 74%);
   }
 
-  .hero__content {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-xl);
+  /* the words sit in the sky: the upper 68% of the frame, under the menu */
+  .hero__main {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 74px;
+    block-size: calc(68% - 74px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-inline: clamp(20px, 5vw, 64px);
     text-align: center;
   }
 
   .hero__title {
-    font-size: var(--text-display);
-    max-width: 22ch;
+    max-inline-size: 960px;
+    font-size: 60px;
+    font-weight: 700;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
   }
 
-  .hero__lede {
-    max-width: 52ch;
-    font-size: var(--text-lead);
-    line-height: 1.6;
-    color: var(--ink-muted);
+  .tok {
+    display: inline-block;
+    block-size: 0.92em;
+    vertical-align: -0.15em;
+    overflow: hidden;
   }
 
-  .hero__actions {
-    margin-block-start: var(--space-xs);
+  .tok-face {
+    inline-size: 0.92em;
+    margin-inline: 0.04em;
+    border-radius: var(--radius-pill);
+    background: #0a2147;
+    box-shadow: 0 0 0 2px rgb(var(--ring-ch) / 0.7);
   }
 
-  /* positioned directly under the action, nothing else about the hero changed */
-  .hero__content > :global(.stack) {
-    margin-block-start: var(--space-lg);
-  }
-
-  /* The photograph dissolves into the page rather than ending at a line. Its
-     bottom edge measures #05132D against a #02081C page, and its final row is
-     lighter still, so a hard cut would show as a pale hairline across the full
-     width. This fade removes the boundary entirely. */
-  .hero__fade {
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 0;
-    block-size: 22%;
-    z-index: var(--z-media);
-    pointer-events: none;
-    background: linear-gradient(180deg, rgb(var(--void-ch) / 0) 0%, rgb(var(--void-ch) / 0.65) 62%, var(--void) 100%);
-  }
-
-  /* Sentinel for the top bar. It sits just below the bar rather than at the
-     foot of the hero: the photograph's bright pool scrolls under the bar around
-     y=520-640, where transparent nav links measured 1.00:1. The bar therefore
-     has to become a surface as soon as the page moves at all. Only at rest, on
-     the darkest part of the sky, is it allowed to be invisible. */
-  .hero__end {
-    position: absolute;
-    /* Reads the token. It was hardcoded 4rem while --bar-height is 4.5rem, so
-       it sat 8px ABOVE the bar's lower edge — the opposite of what the comment
-       above claims — and drifted silently whenever the token changed. */
-    inset-block-start: var(--bar-height);
-    block-size: 1px;
+  .tok-face img,
+  .tok-screen svg {
     inline-size: 100%;
+    block-size: 100%;
   }
 
-  /* Short viewports: the safe band is a fixed share of the frame, so the type
-     steps down rather than the band growing into the glow. */
-  /* No min-width gate. This was `and (min-width: 48rem)`, which excluded every
-     landscape phone — a 744x360 viewport is short *and* narrow, exactly the case
-     that needs the step-down most, and it was the only one not getting it. */
-  @media (max-height: 800px) {
-    .hero__title {
-      font-size: clamp(2.1rem, 1.2rem + 2.6vw, 3.5rem);
-    }
+  .tok-screen {
+    inline-size: 1.46em;
+    margin-inline: 0.06em;
+    border-radius: 0.14em;
+    background: var(--deep);
+    border: 1px solid rgb(var(--frost-ch) / 0.3);
+    transform: rotate(-6deg);
+  }
 
-    .hero__lede {
-      font-size: var(--text-body);
+  .tok-stack {
+    margin-inline: 0.04em;
+    border-radius: var(--radius-pill);
+    background: rgb(var(--frost-ch) / 0.1);
+    border: 1px solid rgb(var(--frost-ch) / 0.3);
+  }
+
+  .tok-stack > span {
+    display: flex;
+    align-items: center;
+    gap: 0.13em;
+    block-size: 100%;
+    padding-inline: 0.2em;
+  }
+
+  .tok-stack svg {
+    inline-size: 0.42em;
+    block-size: 0.42em;
+  }
+
+  .hero__cta {
+    margin-block-start: 30px;
+  }
+
+  /* left-aligned with the content column of the sections below */
+  .hero__scroll {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: calc(max(0px, (100% - 1152px) / 2) + clamp(20px, 5vw, 64px));
+    inset-block-end: 36px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 44px;
+    color: var(--frost);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+  }
+
+  .hero__scroll:hover {
+    color: var(--ink);
+  }
+
+  .hero__scroll i {
+    position: relative;
+    display: block;
+    inline-size: 1px;
+    block-size: 36px;
+    overflow: hidden;
+    background: rgb(var(--frost-ch) / 0.3);
+  }
+
+  .hero__scroll i::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    inline-size: 1px;
+    block-size: 12px;
+    background: var(--ring);
+    animation: drip 2.4s ease-in-out infinite;
+  }
+
+  @keyframes drip {
+    from {
+      transform: translateY(-12px);
+    }
+    to {
+      transform: translateY(36px);
     }
   }
 
-  @media (max-width: 48rem) {
+  /* short screens: a smaller sentence, so it stays in the sky */
+  @media (min-width: 761px) and (max-height: 720px) {
     .hero__title {
-      max-width: 17ch;
-      /* balance equalises line lengths, which on a narrow screen orphans a
-         single word onto its own line. Greedy wrapping reads better here. */
-      text-wrap: wrap;
+      font-size: 50px;
+    }
+  }
+
+  @media (max-width: 1000px) and (min-width: 761px) {
+    .hero__title {
+      font-size: 52px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .hero {
+      min-block-size: 640px;
+      max-block-size: 940px;
     }
 
-    .hero__lede {
-      max-width: 40ch;
+    .hero__main {
+      inset-block-start: 66px;
+      block-size: calc(68% - 66px);
+      padding-inline: 20px;
+    }
+
+    .hero__title {
+      font-size: 38px;
+      line-height: 1.16;
+    }
+
+    .hero__cta {
+      margin-block-start: 28px;
+    }
+
+    .hero__scroll {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero__scroll i::after {
+      animation: none;
     }
   }
 </style>

@@ -1,0 +1,144 @@
+---
+/**
+ * Scrolling, one section at a time, as on the design canvas.
+ *
+ * With a mouse wheel or a trackpad, each gesture moves to the next stop; Page
+ * Down, arrow down and Space do the same. A section shorter than the screen
+ * stops in its middle. A taller one stops at its top, then every 85% of a
+ * screen, then at its end, so nothing in it is skipped.
+ *
+ * Touch scrolling stays native: a phone gets a soft CSS snap instead, which
+ * helps without ever holding the thumb back.
+ *
+ * Nothing here runs while the brand intro holds the page, when the wheel is
+ * over something that scrolls on its own (the message field, a sideways row),
+ * or with a modifier key held (Ctrl + wheel is zoom).
+ */
+---
+
+<script>
+  const SECTIONS = '.hero, #about, #build, #work, #projects, #certifications, #contact, #footer';
+  const root = document.documentElement;
+  const parts = () => [...document.querySelectorAll<HTMLElement>(SECTIONS)];
+
+  /* a section shorter than the screen gets a margin that centres it when a link lands on it */
+  const fit = () => {
+    const vh = window.innerHeight;
+    for (const el of parts()) {
+      el.style.setProperty('--snap-m', `${Math.max(0, Math.floor((vh - el.offsetHeight) / 2))}px`);
+    }
+  };
+
+  const stops = () => {
+    const vh = window.innerHeight;
+    const max = root.scrollHeight - vh;
+    const out: number[] = [];
+    for (const el of parts()) {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const h = el.offsetHeight;
+      if (top < 1) {
+        out.push(0);
+      } else if (h - vh <= Math.min(vh * 0.2, 160)) {
+        // shorter than the screen, or only a little taller: one stop, centred
+        out.push(top + (h - vh) / 2);
+      } else {
+        const end = top + h - vh;
+        for (let y = top; y < end; y += Math.round(vh * 0.85)) out.push(y);
+        out.push(end);
+      }
+    }
+    return out
+      .map((y) => Math.round(Math.min(max, Math.max(0, y))))
+      .sort((a, b) => a - b)
+      .filter((y, i, a) => i === 0 || y - a[i - 1] > 4);
+  };
+
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let busy = false;
+  let lastWheel = 0;
+  let timer = 0;
+
+  const go = (dir: number) => {
+    const y = window.scrollY;
+    const list = stops();
+    const next = dir > 0 ? list.find((s) => s > y + 4) : [...list].reverse().find((s) => s < y - 4);
+    if (next === undefined) return;
+    busy = true;
+    window.scrollTo({ top: next, behavior: smooth ? 'smooth' : 'auto' });
+    clearTimeout(timer);
+    timer = window.setTimeout(() => (busy = false), smooth ? 750 : 80);
+  };
+
+  const held = () => {
+    const intro = root.getAttribute('data-intro');
+    return (intro !== null && intro !== 'done') || root.scrollHeight <= window.innerHeight + 2;
+  };
+
+  /* true when the wheel is over something that can still scroll that way by itself */
+  const scrollsInside = (target: EventTarget | null, dy: number) => {
+    for (let el = target instanceof Element ? target : null; el && el !== document.body; el = el.parentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) {
+        if (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true;
+      }
+    }
+    return false;
+  };
+
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || held() || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || scrollsInside(e.target, e.deltaY)) return;
+      e.preventDefault();
+      const now = Date.now();
+      const newGesture = now - lastWheel > 180;
+      lastWheel = now;
+      if (!busy && newGesture) go(e.deltaY > 0 ? 1 : -1);
+    },
+    { passive: false },
+  );
+
+  window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || held()) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(t.tagName))) return;
+    const down = e.key === 'PageDown' || e.key === 'ArrowDown' || (e.key === ' ' && !e.shiftKey);
+    const up = e.key === 'PageUp' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey);
+    if (!down && !up) return;
+    e.preventDefault();
+    if (!busy) go(down ? 1 : -1);
+  });
+
+  fit();
+  window.addEventListener('resize', fit);
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(fit);
+    for (const el of parts()) ro.observe(el);
+  }
+</script>
+
+<style is:global>
+  .hero,
+  #about,
+  #build,
+  #work,
+  #projects,
+  #certifications,
+  #contact,
+  #footer {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--snap-m, 0px);
+  }
+
+  @media (max-width: 760px) {
+    html {
+      scroll-snap-type: y proximity;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-snap-type: none;
+    }
+  }
+</style>

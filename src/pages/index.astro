@@ -1,8 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
 import Hero from '../components/Hero.astro';
-import WhyPartner from '../components/WhyPartner.astro';
+import About from '../components/About.astro';
 import WhatWeBuild from '../components/WhatWeBuild.astro';
+import Experience from '../components/Experience.astro';
 import Projects from '../components/Projects.astro';
 import Certs from '../components/Certs.astro';
 import Contact from '../components/Contact.astro';
@@ -13,8 +14,9 @@ const t = useTranslations(Astro.currentLocale);
 
 <Base title={t.meta.title} description={t.meta.description}>
   <Hero />
-  <WhyPartner />
+  <About />
   <WhatWeBuild />
+  <Experience />
   <Projects />
   <Certs />
   <Contact />
