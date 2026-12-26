@@ -31,14 +31,20 @@ shipped page loads no third-party scripts (the footer tells visitors it doesn't)
 `checks/projects.test.mjs` covers the Projects slider: the list in
 `src/designs.ts`, its words in every language, and the built markup.
 
-## Adding a design to Projects
+## Showing designs in Projects
 
-Everything the slider shows comes from `src/designs.ts`.
+Everything the slider shows comes from `src/designs.ts`. `library` holds every
+design, and `pictures` lists the ones the site shows. While that list is empty,
+the section says that new projects are coming soon.
+
+To bring a design back, add its line to `pictures`, for example
+`'./assets/designs/cartwell*.webp'`. To add a new one:
 
 1. Put the picture in `src/assets/designs/`, named after the design's id, for
    example `src/assets/designs/sales.webp`. A phone app also needs its three
    screens, `sales-1.webp` to `sales-3.webp`.
-2. Add a line for it in `src/designs.ts`, in the shape of the others.
+2. Add a line for it in `library`, in the shape of the others, and in
+   `pictures`.
 3. Add its kind and text, in every language, under `projects.items` in
    `src/i18n/ui.ts`; a phone app also names its three screens.
 

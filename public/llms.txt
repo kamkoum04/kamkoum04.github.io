@@ -15,10 +15,6 @@
 - **Aidodev**, software engineer (Feb 2026 – Dec 2026): Bivouac, a car-rental platform; Carma, a back office for rental agencies; BodyGo, a fitness platform for gyms, coaches and athletes; Hallouchka, an online shop and back office for a children's clothing brand in Tunis; CIAG Concept, a website for a structural engineering firm in Tunis.
 - **Activiity**, software engineer (Jul 2026 – Dec 2026): top contributor to the Activity Center desktop app (Electron, TypeScript) for Windows, macOS and Linux: the release pipeline, a smaller installer, and the Loc-IMMO and Smart Paysage apps inside it.
 
-## Projects
-
-Design work: eight dashboards and seven phone apps, shown in a slider on the page.
-
 ## Certifications
 
 AWS Certified Solutions Architect - Associate, AWS Certified CloudOps Engineer -

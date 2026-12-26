@@ -16,11 +16,14 @@
  * script only moves classes, a few custom properties and text. Pictures load
  * lazily: nothing until the section is near.
  *
+ * While src/designs.ts shows no design, the deck holds blank glass screens, one
+ * short line and a link to Experience, and there is nothing to switch or open.
+ *
  * Built products are not here: they are the stops in Experience.
  */
 import { Image } from 'astro:assets';
 import glow from '../assets/experience-glow.png';
-import { designs, groups } from '../designs';
+import { designs, emptyWords, groups } from '../designs';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(Astro.currentLocale);
@@ -42,6 +45,8 @@ const items = designs.map((d) => {
   };
 });
 const n = items.length;
+const empty = n === 0;
+const soon = emptyWords[Astro.currentLocale === 'fr' ? 'fr' : 'en'];
 const first = items[0];
 const pad = (k: number) => String(k).padStart(2, '0');
 const groupButtons = [
@@ -61,10 +66,10 @@ const iconNext = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" ar
 ---
 
 <section
-  class="pj is-dash"
+  class:list={['pj', 'is-dash', { 'is-empty': empty }]}
   id="projects"
   aria-labelledby="pj-title"
-  data-pj
+  data-pj={empty ? undefined : ''}
   data-status={p.status}
   data-status-open={p.statusOpen}
   data-open-label={p.open}
@@ -79,6 +84,7 @@ const iconNext = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" ar
   <div class="pj-ui">
     <div class="pj-top">
       <h2 class="pj-h2" id="pj-title">{p.heading}</h2>
+      {!empty && <>
       <div class="pj-seg" role="group" aria-label={p.groupsLabel} data-seg>
         <span class="pj-thumb" aria-hidden="true"></span>
         {groupButtons.map((g) => (
@@ -88,8 +94,23 @@ const iconNext = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" ar
         ))}
       </div>
       <p class="pj-soon">{p.ai}<span class="pj-tag">{p.soon}</span></p>
+      </>}
     </div>
 
+    {empty ? (
+    <div class="pj-mid">
+      <div class="pj-deck">
+        <span class="pj-card" style="--d: -1; --s: 0.8" aria-hidden="true"><span class="pj-view pj-blank"></span></span>
+        <div class="pj-card is-on" style="--d: 0; --s: 1">
+          <div class="pj-view pj-blank">
+            <p class="pj-name">{soon.text}</p>
+            <a class="pj-open" href="#work">{soon.action}</a>
+          </div>
+        </div>
+        <span class="pj-card" style="--d: 1; --s: 0.8" aria-hidden="true"><span class="pj-view pj-blank"></span></span>
+      </div>
+    </div>
+    ) : (
     <div class="pj-mid">
       <div class="pj-deck" data-deck>
         {items.map((item, i) => {
@@ -139,8 +160,10 @@ const iconNext = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" ar
         </button>
       </div>
     </div>
+    )}
   </div>
 
+  {!empty && <>
   <div class="pj-full" data-full>
     <button class="pj-back" type="button" data-back>
       <Fragment set:html={iconPrev} />
@@ -173,6 +196,7 @@ const iconNext = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" ar
   </div>
 
   <p class="visually-hidden" aria-live="polite" data-live></p>
+  </>}
 </section>
 
 <script>
@@ -596,6 +620,38 @@ const iconNext = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" ar
 
   .pj-shot:not([src]) {
     display: none;
+  }
+
+  /* no design to show yet: the deck keeps its shape, as blank glass screens */
+  .pj.is-empty .pj-ui {
+    --head: 54px;
+  }
+
+  .pj.is-empty .pj-card:not(.is-on) {
+    pointer-events: none;
+  }
+
+  .pj-blank {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(16px, 3cqh, 28px);
+    padding: 20px;
+    border: 1px solid var(--glass-line);
+    border-radius: 18px;
+    background: var(--glass-bg);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 46px 90px -30px rgb(0 0 0 / 0.85);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .pj-blank .pj-open {
+    padding-inline: 20px;
+    text-decoration: none;
   }
 
   .pj-phones {
