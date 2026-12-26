@@ -514,18 +514,25 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
     cursor: pointer;
   }
 
-  /* The light: a photograph of a lit sphere's edge, rising behind the right
-     part of the card, as it rose behind the old project panel. It sits under
-     everything in the section and runs its full height. It fades out on all
-     four sides, so no edge of the photograph shows: on a wide screen its right
-     side ends well before the window does. */
+  /* The light: a photograph of a lit sphere's edge, rising just past the
+     card's right side. It sits under everything in the section and runs its
+     full height. It fades out on all four sides, so no edge of the photograph
+     shows.
+
+     The sphere's bright edge is 37% of the way across the photograph. The
+     photograph starts at the card's right side and moves back by those 37%,
+     so the edge lands 24px past the card and the lit sphere shows beside it,
+     not hidden under the card. On a narrower window there is less room
+     beside the card, so the edge moves back in and always stays 180px from
+     the window's side. */
   .mp-glow {
     --fade-y: linear-gradient(to bottom, transparent 0, #000 15%, #000 84%, transparent 100%);
     --fade-x: linear-gradient(to right, transparent 0, #000 18%, #000 52%, transparent 96%);
     position: absolute;
     z-index: -1;
     inset-block: calc(var(--mp-pad) * -1);
-    inset-inline-end: -120px;
+    inset-inline-start: calc(100% + min(24px, (100vw - 100%) / 2 - 180px));
+    transform: translateX(-37%);
     aspect-ratio: 736 / 1408;
     pointer-events: none;
     -webkit-mask-image: var(--fade-y), var(--fade-x);
@@ -1405,7 +1412,9 @@ const GO = arrow('M3 8h10m0 0-4-4m4 4-4 4', 14);
        away from the heading */
     .mp-glow {
       inset-block-start: 34%;
+      inset-inline-start: auto;
       inset-inline-end: -110px;
+      transform: none;
     }
 
     .xl-card {
